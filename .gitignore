@@ -1,0 +1,35 @@
+# ---- secrets ----
+.env
+.env.*
+!.env.example
+
+# ---- scratch / research probes (P0) ----
+_probe/
+
+# ---- data layers: raw, interim and processed data never enter git ----
+data/raw/
+data/interim/
+data/processed/
+
+# ---- python ----
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# ---- models and reports are regenerable ----
+models/*.joblib
+models/*.pkl
+
+# ---- os / editor ----
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# ---- chat attachment cache ----
+.cloud-attachments/
