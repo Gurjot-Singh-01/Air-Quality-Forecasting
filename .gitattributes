@@ -1,0 +1,20 @@
+# Normalise line endings so Windows and CI agree.
+* text=auto eol=lf
+
+# PowerShell needs CRLF on some hosts; keep them as written.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+
+# Binary artefacts: never text-diff or convert.
+*.parquet binary
+*.gz binary
+*.zip binary
+*.joblib binary
+*.pkl binary
+*.png binary
+*.jpg binary
+*.ico binary
+
+# Generated / derived files that should not inflate diffs.
+*.csv linguist-generated=true
+uv.lock linguist-generated=true

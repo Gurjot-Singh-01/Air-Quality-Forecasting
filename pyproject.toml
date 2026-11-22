@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "airquality"
+version = "0.1.0"
+description = "Hourly PM2.5 forecasting for an Indian CPCB station: how far does pollution history alone get you, and what do weather forecasts add?"
+readme = "README.md"
+requires-python = ">=3.15"
+license = "MIT"
+authors = [{ name = "Gurjot Singh" }]
+# Versions are pinned in requirements.txt (the single lock file); this list only
+# declares what the package needs, so it cannot drift between two places.
+dependencies = [
+    "pandas",
+    "numpy",
+    "pyarrow",
+    "duckdb",
+    "scikit-learn",
+    "joblib",
+    "matplotlib",
+    "plotly",
+    "requests",
+    "pyyaml",
+    "python-dotenv",
+    "tzdata",
+    "streamlit",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+airquality = "airquality.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error::DeprecationWarning:airquality.*"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+# Ruff's newest stable target; the interpreter is 3.15.2.
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

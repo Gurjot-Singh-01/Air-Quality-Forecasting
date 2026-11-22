@@ -2,21 +2,25 @@
 
 ## Where we are (always current)
 
-- **Status:** AWAITING APPROVAL
-- **Current phase / gate:** P0 complete — **GATE 0: waiting for your approval of this plan**
-- **Last completed task:** P0 research, source verification with live probes, station audit on real measurements, plan written
-- **Next action:** On "APPROVED" → P1 scaffold and environment. On Gate 1 approval of data source + station → P2.
+- **Status:** Gate 0 **APPROVED with conditions** (2026-11-21) — P1 scaffold complete, awaiting the owner's commit
+- **Current phase / gate:** P1 done — next is P2 (data acquisition + audits) → **Gate 1**
+- **Last completed task:** P1 — skeleton, typed config, I/O guards, CLI, tests, CI workflow, `docs/data_sources.md`, plus corrections A1–A8 from the Gate 0 review
+- **Next action:** Owner commits P1 and sends the P2 prompt. P2 collects air + weather data and runs the coverage and weather-provenance audits → Gate 1.
 - **Blockers / things only the owner can provide:**
-  1. An **XKDR API key** (free, ~1 minute, has a Cloudflare human check I cannot complete). Sign up: <https://airquality.xkdr.org/signup>. The public demo key works for 2024 only and is capped at 10,000 rows per query, which is not enough for 2009–2026.
-  2. Your **approval of the plan** (this gate).
-  3. Later, at Gate 1: your approval of the chosen station.
-- **Last updated:** 2026-11-20
+  1. ~~An XKDR API key~~ — **resolved 2026-11-21:** the owner supplied a personal key in `.env` (`XKDR_API_KEY`). It is wanted for bulk Parquet and reproducibility but is **not a blocker**: the demo key serves `/v1/measurements` for every year, capped at 10,000 rows per query, so P2 can proceed either way.
+  2. ~~Approval of the plan~~ — **given 2026-11-21** at Gate 0, with corrections A1–A8 now applied.
+  3. ~~Approval of the station~~ — **given 2026-11-21:** Delhi Shadipur (`site_113`) accepted, with `site_115`/`site_114` as same-city backups and Lucknow/Kanpur for cross-city robustness.
+  4. ~~An OpenAQ key~~ — **resolved 2026-11-21:** the owner supplied one (`OPENAQ_API_KEY`), used only for independent cross-validation of a sample of readings.
+  - Remaining owner action: **run the P1 commit** (the assistant is not permitted to run Git in this phase).
+- **Last updated:** 2026-11-21
 
 ---
 
 ## Approved plan
 
-**Not yet approved.** Everything below is the *proposed* plan. Nothing outside P0 has been built.
+**Approved at Gate 0 on 2026-11-21**, with corrections A1–A8 from `docs/gates/gate_0_freebuff_prompt_p1.md`
+applied in place and recorded in the decision log. The P0 decisions stand except where a later entry
+amends them; the phase plan and gates are unchanged.
 
 Scope, phases and gates are as in the master prompt (P0–P10, gates 0–3). What follows records the decisions P0 forced, each labelled by evidence strength.
 
@@ -30,13 +34,13 @@ Scope, phases and gates are as in the master prompt (P0–P10, gates 0–3). Wha
 |---|---|---|---|
 | 1 | Target = hourly **PM2.5 in µg/m³** at one ground station; horizons **1–24 h**; hourly resolution is viable, so **no fallback to daily** | VERIFIED | 2024 hourly coverage 95–99% at every candidate station (see audit table) |
 | 2 | Primary pollution source = **XKDR India Air Quality Database** | VERIFIED | Live API probe 2026-11-20; see registry |
-| 3 | Weather = **Open-Meteo**: reanalysis for W1, **Historical Forecast API for W2** | VERIFIED | Live probes; W2 has real data from **2017** (contradicts the prompt's ~2021 assumption and the vendor's own "2022" copy) |
+| 3 | Weather = **Open-Meteo**: reanalysis for W1, archived **explicit-model** forecast for W2 | VERIFIED + AMENDED 2026-11-21 | W2 must name a model (`gfs_seamless`); the API's default `best_match` is byte-identical to the reanalysis and would be an oracle (decision log, 2026-11-21) |
 | 4 | Primary station = **Delhi, Shadipur (site_113)**; backups NSIT Dwarka (site_115), IHBAS (site_114) | VERIFIED (data quality) + ASSUMED (suitability) | 16.7-year record, densest 2024 hourly coverage, full winter coverage |
 | 5 | Second/third cities for robustness = **Lucknow (site_297 / site_277)**, **Kanpur (site_276)** | VERIFIED (data quality) | 14.8–16.5-year records, ≥346 usable days in 2024 |
-| 6 | Exceedance threshold = **60 µg/m³** (India NAAQS 24-hour PM2.5) | VERIFIED | CPCB NAAQS notification, Nov 2009 |
+| 6 | Exceedance metric = the **24-hour mean** of PM2.5 above **60 µg/m³** (India NAAQS 24-hour standard; annual standard 40) | VERIFIED (standard) + ASSUMED (metric form) | CPCB NAAQS notification, 18 Nov 2009. Because the standard is a 24-h average, a single hourly value above 60 is **not** a NAAQS exceedance and will never be labelled one |
 | 7 | Python = the installed **3.15.2**, pinned in `.python-version` | VERIFIED | `pip --dry-run` resolves cp315 wheels for pandas 3.1.1, pyarrow 26.0.1, scikit-learn, lightgbm 4.7.0, streamlit 1.67.0 |
 | 8 | Data stored as **Parquet** with UTC timestamps, displayed in Asia/Kolkata | ASSUMED | standard practice; XKDR ships naive **IST** timestamps, so UTC conversion is a mandatory cleaning step (and a test) |
-| 9 | **Final test set = the most recent 12 months of the station record** (≈2024-09 → 2025-09 for Delhi), which contains a full winter | VERIFIED (availability) + ASSUMED (design) | Shadipur record ends 2025-09-01 |
+| 9 | **Final test set = 2024-09-01 → 2025-08-31 inclusive** (12 complete months incl. one full winter); training = 2009-01-01 → 2024-08-31 | VERIFIED (availability) | `site_113` has **no data at all for Jan–Mar 2025** and only **24 rows in Sep 2025**, so "the most recent 12 months" would have been mostly empty. Corrected 2026-11-21 |
 | 10 | Only **CC BY 4.0**-compatible derived artifacts are committed; raw data stays git-ignored | VERIFIED (licence) | XKDR = CC BY 4.0, so a small processed sample *may* be committed |
 
 ### A warning I owe you about the data's currency
@@ -56,14 +60,14 @@ All rows verified by a live request from this machine on **2026-11-20** unless m
 
 | Source | URL | Verified on | Licence / terms | Limits | Notes |
 |---|---|---|---|---|---|
-| **XKDR India Air Quality Database** (primary) | https://airquality.xkdr.org | 2026-11-20 | **CC BY 4.0** — commercial use, redistribution and adaptation allowed with credit | Own key: no rate limit, no row cap, 30 s query timeout. Demo key: 10,000 rows/query, 2024 files only | 558 stations, **196,521,834** rows, 15 pollutants, **2009-01 → 2026-03**; PM2.5 = 554 stations / 17,844,093 rows. `collected_at` is **naive IST**. Bulk Parquet, one file per month, ~410 MB total. Endpoints: `/v1/meta`, `/v1/stations`, `/v1/parameters`, `/v1/measurements`, `/v1/files` |
+| **XKDR India Air Quality Database** (primary) | https://airquality.xkdr.org | 2026-11-20 | **CC BY 4.0** — commercial use, redistribution and adaptation allowed with credit | Demo key: **every year** through `/v1/measurements`, capped at **10,000 rows/query** (`x-truncated: true`); bulk Parquet (`/v1/files/...`) is **2024-only** — any other month returns 403 `{"error":"demo_key"}`. Own key: `max_rows` 100,000 observed, 30 s query timeout. **A `User-Agent` header is mandatory:** without it Cloudflare returns 403 `error code: 1010` | 558 stations, **196,521,834** rows, 15 pollutants, **2009-01 → 2026-03**; PM2.5 = 554 stations / 17,844,093 rows. `collected_at` is **naive IST**. Bulk Parquet, one file per month, ~410 MB total. Endpoints: `/v1/meta`, `/v1/stations`, `/v1/parameters`, `/v1/measurements`, `/v1/files`. **No warranty:** *"The data is provided as is, published as received from the monitoring networks, which themselves label readings preliminary and not fully validated, and it has not been validated by XKDR for regulatory, legal or health decisions."* This sentence must reach the README, the model card and the app's data-and-limits page |
 | **Vonter india-cpcb-aqi** (supplementary) | github.com/Vonter/india-cpcb-aqi | 2026-11-20 | **ODbL-1.0 — share-alike.** "Some individual contents … under copyright by CPCB" | GitHub download only | 15-minute station data, per-year release zips **2014–2025** (13.5 MB → 780 MB per year). Schema verified: 29 columns, UTC timestamps, PM2.5/PM10/NO/NO2/NOx/NH3/SO2/CO/O3/VOC **plus station-level AT, RH, WS, WD, RF, SR, BP**. Repo's `data/cpcb-aqi.csv.gz` is **stale** (ends 2023-12-31, 248 stations) — use the release assets instead |
 | **CPCB CCR / CAAQMS** (official authority) | https://airquality.cpcb.gov.in/ccr/ | 2026-11-20 (HTTP 200) | © CPCB; **terms of use UNVERIFIED** | No documented API; JS single-page app | The legal origin of all the above. Exposes a `Station_List.xlsx` and per-station archives. **Workflow: documented manual download → ingest.** We will not script against it unless its own terms say we may |
 | **OpenAQ v3** | https://api.openaq.org/v3 | 2026-11-20 | Per-location licences via `/v3/locations` and `/v3/licenses` (fields: `commercialUseAllowed`, `attributionRequired`, `shareAlikeRequired`) | **60/min, 2,000/h** | **401 Unauthorized** without a key (verified). v1/v2 return **410 Gone**. Free key from explore.openaq.org/register. Kept as a **cross-validation** option only |
 | **data.gov.in "Real time AQI"** | api.data.gov.in | 2026-11-20 | GODL-India (UNVERIFIED for this resource) | Sample public key works | **Real-time snapshot only — not a historical archive.** Verified response is a current-reading feed. Unusable as training data |
 | **Princeton CPCB 2015–2019** | doi.org/10.34770/60j3-yp02 | search only (UNVERIFIED by download) | **CC BY 4.0** | Static download | Hourly PM2.5, PM10, SO2, NO2, O3, all India, 2015–2019. Redundant with XKDR, which extends further. Retained as a **frozen reference** if XKDR ever changes |
 | **Open-Meteo Historical Weather (reanalysis)** | archive-api.open-meteo.com | 2026-11-20 | **CC BY 4.0**, free for non-commercial use | **10,000/day, 5,000/h, 600/min**, no key | Verified data back to **1940**. Variables verified: `temperature_2m` (°C), `relative_humidity_2m` (%), `wind_speed_10m` (km/h), `wind_direction_10m` (°), `precipitation` (mm), `pressure_msl` (hPa). Grid cell for Delhi returned 28.576, 77.187, elevation 214 m |
-| **Open-Meteo Historical Forecast (W2)** | historical-forecast-api.open-meteo.com | 2026-11-20 | CC BY 4.0 | as above | **Real data from 2017** (2017 and 2018 returned 48/48 non-null; **2016 returned an all-null array; 2015 returned HTTP 400**). Site copy says "from 2022" — the API disagrees; trust the probe. Continuous stitched series of each run's first hours, which is exactly the W2 quantity |
+| **Open-Meteo Historical Forecast (W2)** | historical-forecast-api.open-meteo.com | 2026-11-20, amended 2026-11-21 | CC BY 4.0 | as above | **Amended 2026-11-21:** the default `best_match` model returns values **byte-identical to the reanalysis** (744/744 hours checked), so it is an oracle in disguise and must never be used for W2. `previous-runs-api` behaves the same and ignores `lead_time`. Genuine archived forecasts exist only with an explicit `models=`: `gfs_seamless` (all variables non-null from ≈2023) or `ecmwf_ifs04` (RH only from ≈2025). **W2 window = 2023-01 → 2025-08, `models=gfs_seamless`**; effective lead measured in P2 |
 | **Open-Meteo Air Quality API** | air-quality-api.open-meteo.com | 2026-11-20 | CC BY 4.0 | as above | **Model output, never a supervised target** (verified: returned plausible PM2.5 without any station). Allowed only as a documented comparison baseline |
 | **NASA FIRMS** (optional stretch) | firms.modaps.eosdis.nasa.gov | not probed | NASA open data, free MAP_KEY | 5,000 transactions / 10 min | Fire counts are a **proxy, not emissions**; lagged features only |
 
@@ -98,8 +102,10 @@ Two independent passes, both on downloaded data.
 | Ardhali Bazar, Varanasi – UPPCB | site_273 | 2010-11-01 → 2025-09-01 | 8,622 | 359 | 91 | 23.0 | 66.5 |
 | IGSC Planetarium, Patna – BSPCB | site_157 | 2015-06-01 → 2025-09-01 | 8,237 | 327 | 77 | 60.5 | 146.8 |
 | Sanjay Palace, Agra – UPPCB | site_307 | 2016-01-01 → 2025-09-01 | 7,592 | 313 | 88 | 25.0 | 103.2 |
-| Worli, Mumbai – MPCB | site_5964 | 2017+ | 8,299 | 343 | 85 | 21.3 | 87.5 |
-| Silk Board, Bengaluru – KSPCB | site_5678 | 2017+ | 7,004 | 274 | 62 | 39.3 | 108.8 |
+| Ghatkopar, Mumbai – BMC | site_5964 | 2023-11-14 → 2025-09-01 | 8,299 | 343 | 85 | 21.3 | 87.5 |
+| RVCE-Mailasandra, Bengaluru – KSPCB | site_5678 | 2022-12-14 → 2025-09-01 | 7,004 | 274 | 62 | 39.3 | 108.8 |
+
+**Coordinates** for the shortlist were taken from `/v1/stations` on 2026-11-21 (not from memory): `site_113` 28.6514781, 77.1473105; `site_115` 28.60909, 77.0325413; `site_114` 28.6811736, 77.3025234; `site_117` 28.628624, 77.24106; `site_301` 28.647622, 77.315809; `site_272` 26.906111, 80.948222; `site_297` 26.83399722, 80.8917361; `site_276` 26.4703136, 80.3229863. The well-known "81,680 µg/m³"-style coordinate noise of Indian station metadata is absent here, so the values are usable as-is.
 
 **Recommendation.** Primary **Delhi Shadipur (site_113)**: longest record, densest 2024 hourly coverage, complete winter coverage, and the strongest exceedance signal (p95 320 µg/m³ against a 60 µg/m³ standard), which makes the event metrics in the brief meaningful rather than degenerate. Backups **site_115** and **site_114** (same city, same span — lets us test whether a conclusion is station-specific). Cross-city robustness **Lucknow site_297/site_272** and **Kanpur site_276**.
 
@@ -180,6 +186,13 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-20 | W2 tier trained on Open-Meteo Historical Forecast from 2017 | reanalysis as future weather (W3); skip W2 | W2 is genuinely deployable and has 8+ years of archived forecasts, verified. W3 would be an oracle and is not deployable |
 | 2026-11-20 | Python 3.15.2, pinned | 3.12/3.13 for wheel safety | cp315 wheels resolve for every core dependency (pandas 3.1.1, pyarrow 26.0.1, lightgbm 4.7.0, streamlit 1.67.0). Note pandas 3.x changes (Copy-on-Write, string dtype) are in force |
 | 2026-11-20 | No `_probe/` content committed | commit the probes | The brief requires `_probe/` git-ignored. Probe scripts and evidence stay local; their numbers are transcribed here |
+| 2026-11-21 | **W2 uses an explicit model only** (`gfs_seamless`), window **2023-01 → 2025-08** | default `best_match`; `previous-runs-api`; `single-runs-api` | Supervisor verification: `best_match` matched the reanalysis on **744/744** hours (T, WS, RH, precipitation) for 2024-01 and 24/24 for 2025-10-20; `previous-runs-api` likewise, and `lead_time` 0/6/12/24/48 gave identical values; `single-runs-api` only archives from ≈2026-04-02. `gfs_seamless` differs from reanalysis on **0/744** identical rows (mean \|ΔT\| ≈ 3.2–4.6 °C). Using the default would have leaked the answer into W2 |
+| 2026-11-21 | **Exceedance = 24-hour mean > 60 µg/m³** | hourly value > 60; AQI categories; annual standard | The NAAQS standard is a 24-h average (annual 40). At Shadipur the hourly *median* is 98 µg/m³, so an hourly threshold would mark most of the record as "exceeding" and make the metric meaningless. Hourly >60 may be reported as "instantaneous", never as a NAAQS exceedance |
+| 2026-11-21 | **Final test set = 2024-09-01 → 2025-08-31**; train = 2009-01-01 → 2024-08-31 | "last 12 months" (2024-09 → 2025-09) | Verified: `site_113` has no data for Jan, Feb or Mar 2025 and 24 rows in Sep 2025. The last-12-months window would have been a test set with a quarter of it empty. The chosen window is 12 complete months and still contains a full winter |
+| 2026-11-21 | XKDR access model recorded correctly: demo key covers **all years** on `/v1/measurements` (10,000-row cap); only **bulk Parquet is 2024-only**. A `User-Agent` header is mandatory | "demo key is 2024-only" (wrong); no header | Verified by query and by the vendor's own `/v1/files` behaviour. Without a `User-Agent`, Cloudflare returns 403 `error code: 1010` even with a valid key — `io.py` always sends one. `io.py` also asserts `x-truncated == false` and a non-zero `x-row-count`, because a truncated or empty 200 is the failure mode that would otherwise corrupt P2 silently |
+| 2026-11-21 | **OpenAQ added as a cross-validation source** (key supplied by the owner) | ignore OpenAQ; rely on Vonter only | Independent re-derivation of the same CPCB feed with per-location licences. Used **only** to compare a sample of readings and to report agreement statistics, never as a training input, so its licence cannot reach any committed artefact. Client lives behind `collect_openaq.py` in P2 |
+| 2026-11-21 | `tzdata` added as a dependency | rely on pandas' bundled timezone handling | `zoneinfo` on Windows ships no IANA database; `tzdata` makes `ZoneInfo("Asia/Kolkata")` work on the owner's machine and in CI without a system package |
+| 2026-11-21 | P1 tree deviations: `data/raw|interim|processed/README.md` instead of only `.gitkeep`; `reports/figures/` and `docs/architecture/` hold `.gitkeep`; package is `src/airquality/` with `python -m airquality` | follow the tree literally | The layer READMEs explain why each layer is git-ignored, which a bare `.gitkeep` cannot; nothing else changed |
 
 ## Experiment log
 
@@ -193,6 +206,9 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-20 | Can we read a 542 MB zip without downloading it? | HTTP Range + partial DEFLATE inflate | schema extracted | 29 columns recovered from 4 MB | Yes; useful for future spot checks (and it is how the Vonter schema was verified) |
 | 2026-11-20 | Will the science stack install on Python 3.15? | `pip install --dry-run` | resolution | pandas 3.1.1, pyarrow 26.0.1, numpy 2.5.5, lightgbm 4.7.0, streamlit 1.67.0, duckdb all resolve | No wheel-building risk |
 | 2026-11-20 | FAILED: streaming PM2.5 for all candidates out of 5 year-archives | `_probe/extract_station_pm25.py` | — | AttributeError after the first year; ~55 s/year of pure Python row scanning | Abandoned in favour of the XKDR API, which answers the same question in one call. **Do not re-run** |
+| 2026-11-21 | Does the demo key really stop at 2024? | demo key, `site_113` PM2.5 by year | HTTP status, rows | 2023 → 8,215 rows; 2024 → 8,501; 2025 → 3,513 — all 200. Non-2024 **bulk file** → 403 `{"error":"demo_key"}` | The row cap, not the year, is the demo key's real limit. Corrected A1 |
+| 2026-11-21 | Why did a valid key still return 403? | `GET /v1/stations` with and without `User-Agent` | status | Without `User-Agent`: 403 `error code: 1010` (Cloudflare). With it: 200, 558 stations, `truncated: false` | `io.py` must always send a `User-Agent`; this is now a code-level guarantee, not a habit |
+| 2026-11-21 | Are the station coordinates trustworthy? | `/v1/stations`, 8 shortlisted ids | lat/lon | All within their cities (e.g. `site_113` 28.6515, 77.1473) | Yes; used verbatim in `configs/config.yaml` |
 
 ## Execution log
 
@@ -205,13 +221,21 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-20 | `python _probe/extract_station_pm25.py` | 2021 partly scanned, then failed; stopped and superseded — see experiment log |
 | 2026-11-20 | `python _probe/xkdr_audit.py` | 558 stations audited; 14 candidates measured over 2024; coverage table above |
 | 2026-11-20 | `pip install --dry-run` ×14 | every dependency resolves with a cp315 wheel |
+| 2026-11-21 | **Independent re-verification session** (technical supervisor; separate from the P0 probes) | `docs/gates/gate_0_review.md` Appendix B — endpoint list, demo-key behaviour, `User-Agent` requirement, W2 model identity, station names, test-window availability | This is the session that produced corrections A1–A8. The original P0 entries above are unchanged |
+| 2026-11-21 | `GET /v1/stations` (personal key, with `User-Agent`) | 200, 558 stations, `truncated: false`; coordinates written into `configs/config.yaml` |
+| 2026-11-21 | `python -m venv .venv` (P1) | venv created on Python 3.15.2 |
+| 2026-11-21 | `pip install pandas numpy scikit-learn matplotlib plotly requests joblib python-dotenv pyyaml pyarrow duckdb streamlit pytest ruff tzdata` | 55 distributions installed, every one a cp315 wheel — no source builds. Then `pip freeze > requirements.txt` |
+| 2026-11-21 | `pip install -e . --no-deps` | editable install succeeds; `python -m airquality` works without setting `PYTHONPATH` |
+| 2026-11-21 | `python -m pytest -q` | **45 passed** in 2.9 s (first run: 44 passed, 1 failed — my own over-broad "no absolute path" regex rejected legitimate API paths like `/v1/meta`; the test was rewritten to check the `paths:` section, not the whole file) |
+| 2026-11-21 | `ruff check .` | **All checks passed** (after fixing 5 × E501 and 1 × UP035) |
+| 2026-11-21 | `python -m airquality --help`, `config`, `validate` | all exit 0; `validate` prints `configuration OK` |
 
 ---
 
 ## Phase checklist
 
 - [x] **P0** Research and plan — 2026-11-20 (this file)
-- [ ] P1 Scaffold and environment
+- [x] P1 Scaffold and environment — 2026-11-21 (config, I/O guards, CLI, 45 offline tests, ruff clean, CI workflow)
 - [ ] P2 Data acquisition, audit, station selection → **Gate 1**
 - [ ] P3 Cleaning and EDA
 - [ ] P4 Validation framework and baselines (vertical slice)
@@ -230,33 +254,78 @@ The master prompt's tree, with four deliberate simplifications:
 |---|---|---|---|---|
 | 1 | **Data is ~14 months stale** (Delhi `last_seen` 2025-09-01) | The app cannot show a genuinely current forecast; a reviewer may mistake it for live | Label everything as a demonstration; show the last-observed timestamp and a stale banner; document the CPCB manual route for fresher data | If neither archive can supply a full winter in the last 3 years, move the evaluation window back and say so |
 | 2 | **Sensor gaps and unit/QA inconsistencies** in CPCB data (the Princeton paper reports ~46% missing PM2.5 across the national network 2015–2019) | Weakens training; naive imputation would fabricate signal | Flag, do not delete; explicit hourly index; max-gap rule from the audit; missingness indicators; models that handle NaN natively | If the chosen station falls below 80% hourly coverage in any year used for training, switch station |
-| 3 | **W2 availability mismatch** (archived forecasts from 2017 vs pollution from 2009) | W2 models train on 2017+ only, so the W2-vs-W0 comparison is on a shorter window | Report W0–W3 on the **common period**; state the period used explicitly | If the 2017+ overlap is under 4 years after reserving a 12-month test set, restrict the ablation to W0/W1 and say so |
+| 3 | **W2 availability mismatch** (genuine archived forecasts only from 2023 with an explicit model, vs pollution from 2009) | W2 models train on 2023+ only, so the W2-vs-W0 comparison is on a shorter window | Report W0–W3 on the **common period** (2023-01 → 2025-08); state the period and the effective lead explicitly | If the 2023+ overlap is under 2 years after reserving the test set, restrict the ablation to W0/W1 and say so |
 | 4 | **ODbL contamination** if Vonter-derived data is committed | Licence infection of public artifacts | All committed artifacts derive from CC BY 4.0 XKDR; anything Vonter-derived stays git-ignored | Any artifact of unclear provenance is excluded from the repo |
 | 5 | **Workstation limits** (8 GB RAM, no GPU, 500 MB+ per-year files) | Memory blowups; slow iteration | Parquet column pruning, downcast dtypes, DuckDB pushdown, fetch in month-sized chunks; benchmark on horizons 1/3/6/12/24 before running all 24 | If a benchmark fold needs >4 GB, reduce the feature matrix before reducing model quality |
 | 6 | **Archify installation** (Node v24.21.0 present; v3.2.0 confirmed, Apache-2.0) | P8 blocker if it fails | Confirmed: repo Apache-2.0, latest release **v3.2.0 (2026-10-19)**, `llms.txt` installed via `npx skills add`, `ARCHIFY_UPDATE_CHECK_DISABLED=1` | If it cannot run, hand-author SVG/HTML diagrams with identical content and log it |
 | 7 | **Small model differences** making "why this model" arbitrary | Weak interview answer | Moving-block bootstrap on validation errors; if differences are not significant, say so | — |
 | 8 | Test-set leakage by habit (re-running after tuning) | Invalidates the whole evaluation | Frozen split file + checksum; P7 run once; no tuning after | — |
+| 9 | **XKDR publishes data "as received"** — preliminary, not validated by XKDR, no warranty | A reader could treat forecasts or "exceedance" counts as regulatory or health advice | Carry XKDR's verbatim no-warranty sentence in the README, the model card and the app's data-and-limits page; state that readings are preliminary and that the app is a demonstration | Any wording that implies regulatory or health authority is removed before Gate 3 |
+| 10 | **Silent partial data** — a truncated 200 response or an empty multi-station query looks like success | Corrupted training set discovered weeks later | `io.assert_not_truncated` + `io.assert_rows` raise on both; collectors query one station at a time | Any collector that cannot prove completeness aborts the run rather than writing a partial file |
 
 ---
 
 ## Questions only you can answer
 
-1. **XKDR key.** Please sign up at <https://airquality.xkdr.org/signup> (name + email, Cloudflare human check) and paste the key into `.env` as `XKDR_API_KEY` — not into chat. Without it I can only use the demo key, which is restricted to 2024 and 10,000 rows per query. **Do you want to do this, or should I build P1–P2 against the demo key + Vonter and add full history later?**
-2. **Do you also want a free OpenAQ key** for independent cross-validation of a sample of readings (60/min, 2,000/h)? It costs you two minutes and would let me show a real inter-source agreement check. My recommendation: yes, but low priority.
-3. **Station.** Do you accept **Delhi, Shadipur (site_113)** as primary, with NSIT Dwarka (site_115) and IHBAS (site_114) as same-city backups and Lucknow/Kanpur for cross-city robustness? If you would rather study a different city, say which — the audit table above covers the alternatives.
-4. **Commit policy for derived data.** XKDR is CC BY 4.0, so I *may* commit a small processed sample (e.g. two years of one station, a few MB) so the repo and CI work without a key. Happy with that, with attribution inline?
-5. **Git identity** for the local commits (name + email). I have not initialised the repo yet.
+All five were raised at Gate 0 and are resolved as of 2026-11-21. Kept here as the record of what was asked.
+
+1. **XKDR key.** ~~Should I build against the demo key or wait for a real one?~~ **Answered: key supplied** in `.env` as `XKDR_API_KEY`. The demo-key restriction was also corrected (A1): it limits rows and bulk-file months, not years.
+2. **OpenAQ key.** ~~Do you want one for cross-validation?~~ **Answered: supplied** (`OPENAQ_API_KEY`). Cross-validation is in scope for P2, as a sampling check only.
+3. **Station.** ~~Do you accept Delhi, Shadipur (site_113)?~~ **Answered: approved**, with `site_115`/`site_114` as same-city backups and Lucknow/Kanpur for cross-city robustness.
+4. **Commit policy for derived data.** ~~May a small CC BY 4.0 derived sample be committed?~~ **Answered: approved**, with attribution. Still bounded: no raw data, no Vonter-derived artefact, nothing large.
+5. **Git identity.** **Answered:** `Gurjot-Singh-01 <jotdoraha510@gmail.com>`, already configured globally. The assistant does not run Git in P1; the owner commits.
 
 ---
 
 ## Resume instructions
 
-1. Read this file and `AGENTS.md` first. Do not redo P0.
-2. Environment (P1): `python -m venv .venv`, `.venv\Scripts\Activate.ps1`, `pip install -r requirements.txt`. Python is pinned to **3.15.2** in `.python-version`.
+1. Read this file and `AGENTS.md` first. Do not redo P0 or P1.
+2. Environment: `.venv` exists (Python 3.15.2). Re-activate with `.venv\Scripts\Activate.ps1`; rebuild with `scripts/setup.ps1` if needed. Versions are pinned in `requirements.txt`.
 3. Raw data lives in `data/raw/` and is **git-ignored**. `_probe/` is git-ignored too.
 4. Do **not** re-run `_probe/extract_station_pm25.py` (slow, broken, superseded).
 5. Do not touch the final test set before P7.
 
+## P1 execution note (2026-11-21)
+
+Delivered: `src/airquality/` (config, io guards, 12 phase stubs, CLI), `configs/config.yaml`
+(every tunable, station coordinates from `/v1/stations`), `tests/` (45 offline tests),
+`docs/` (data sources, data dictionary, model card, evaluation report stub, learning notes),
+`scripts/setup.ps1`, `scripts/run_pipeline.ps1`, `scripts/run_app.ps1`,
+`.github/workflows/ci.yml`, `README.md`, `LICENSE`, `CHANGELOG.md`, `.python-version`,
+`.gitattributes`.
+
+Real output, this session:
+
+```
+$ python -m pytest -q
+.............................................                            [100%]
+45 passed in 2.87s
+
+$ ruff check .
+All checks passed!
+
+$ python -m airquality validate
+configuration OK: <project>\configs\config.yaml
+```
+
+No test touches the network. `pytest` mocks the two HTTP failure modes with a four-line
+`FakeResponse`, so the guards are tested without a single request.
+
+Deviations from the P1 prompt's tree (all recorded in the decision log):
+
+- `data/raw|interim|processed/README.md` added next to the `.gitkeep` files; those folders are
+  git-ignored, so the READMEs exist for the owner on disk and explain each layer.
+- `data/app/README.md` is committed alongside its `.gitkeep` because that layer *is* committed.
+- `collect_openaq.py` added as a stub — the owner supplied an OpenAQ key, and the phase `P2`
+  contract is clearer if the cross-check has a module from the start.
+
+Known gaps, honestly: `pip install -e .` warns that `project.license` as a table is deprecated
+(fixed by using the SPDX string); the CI workflow has never run, because there is no remote
+until P9, so Python 3.15 availability on the runner is UNVERIFIED.
+
 ## Gate summaries
 
-*(none yet — Gate 0 pending)*
+- **Gate 0 — 2026-11-21:** plan approved with conditions (corrections A1–A8 applied). Owner
+  supplied the XKDR and OpenAQ keys, accepted `site_113`, and approved small CC BY 4.0 derived
+  samples in the repository.
+- **Gate 1:** pending P2.

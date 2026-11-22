@@ -1,0 +1,167 @@
+# =============================================================================
+# Air Quality Forecasting — every tunable in the project.
+#
+# Rules:
+#   * All paths are relative to the project root. Never put an absolute path here.
+#   * This file is loaded only by src/airquality/config.py. If a number belongs to
+#     the model or the evaluation, it belongs here, not in code.
+#   * Secrets never live here. They come from the environment (see .env.example).
+# =============================================================================
+
+project:
+  name: air-quality-forecasting
+  random_seed: 42
+
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  app: data/app
+  models: models
+  reports: reports
+  figures: reports/figures
+  split_registry: data/processed/splits.json
+
+station:
+  primary:
+    id: site_113
+    name: Shadipur, Delhi - CPCB
+    city: Delhi
+    state: Delhi
+    latitude: 28.6514781
+    longitude: 77.1473105
+  backups:
+    - id: site_115
+      name: NSIT Dwarka, Delhi - CPCB
+      city: Delhi
+      state: Delhi
+      latitude: 28.60909
+      longitude: 77.0325413
+    - id: site_114
+      name: IHBAS, Dilshad Garden, Delhi - CPCB
+      city: Delhi
+      state: Delhi
+      latitude: 28.6811736
+      longitude: 77.3025234
+  cross_city:
+    - id: site_297
+      name: Talkatora District Industries Center, Lucknow - CPCB
+      city: Lucknow
+      state: Uttar Pradesh
+      latitude: 26.83399722
+      longitude: 80.8917361
+    - id: site_276
+      name: Nehru Nagar, Kanpur - UPPCB
+      city: Kanpur
+      state: Uttar Pradesh
+      latitude: 26.4703136
+      longitude: 80.3229863
+
+target:
+  parameter: PM2.5
+  unit: "ug/m3"          # displayed as µg/m³; kept ASCII here to avoid encoding drift
+  local_timezone: Asia/Kolkata
+  storage_timezone: UTC
+  frequency: 1h
+
+horizons:
+  min: 1
+  max: 24
+  benchmark: [1, 3, 6, 12, 24]
+
+lags: [1, 2, 3, 6, 12, 24, 48, 168]
+rolling_windows: [3, 6, 12, 24, 168]
+
+splits:
+  train_start: 2009-01-01
+  train_end: 2024-08-31
+  test_start: 2024-09-01
+  test_end: 2025-08-31
+  # purge_gap_hours >= max(lags) + max(horizons): 168 + 24 = 192
+  purge_gap_hours: 192
+  walk_forward:
+    n_folds: 5
+    val_months_per_fold: 3
+  calibration:
+    window_days: 90
+
+thresholds:
+  naaqs_pm25_24h: 60      # India NAAQS 24-hour PM2.5 standard, CPCB, 18 Nov 2009
+  naaqs_pm25_annual: 40
+  rolling_window_hours: 24
+
+seasons:
+  winter: [12, 1, 2]
+  pre_monsoon: [3, 4, 5]
+  monsoon: [6, 7, 8, 9]
+  post_monsoon: [10, 11]
+
+weather:
+  grid:
+    latitude: 28.576
+    longitude: 77.187
+    elevation_m: 214
+  variables:
+    - temperature_2m
+    - relative_humidity_2m
+    - wind_speed_10m
+    - wind_direction_10m
+    - precipitation
+    - pressure_msl
+  tiers:
+    W0:
+      description: No weather features. The pollution-history-only benchmark.
+      allowed: true
+    W1:
+      description: Observed / reanalysis weather at or before the forecast origin.
+      allowed: true
+    W2:
+      description: Archived forecast issued at or before the origin, valid for the horizon.
+      allowed: true
+      # The API default (best_match) is byte-identical to the reanalysis and is forbidden.
+      model: gfs_seamless
+      window_start: 2023-01-01
+      window_end: 2025-08-31
+    W3:
+      description: Future observed weather. An oracle, reported once as a labelled upper bound.
+      allowed: false
+      oracle_only: true
+  endpoints:
+    archive: https://archive-api.open-meteo.com/v1/archive
+    historical_forecast: https://historical-forecast-api.open-meteo.com/v1/forecast
+  request_chunk_days: 366
+
+data:
+  xkdr:
+    base_url: https://airquality.xkdr.org
+    meta_path: /v1/meta
+    stations_path: /v1/stations
+    parameters_path: /v1/parameters
+    measurements_path: /v1/measurements
+    files_path: /v1/files
+    max_rows_per_query: 10000
+    # One station per request: a multi-station query returns HTTP 200 with zero rows.
+    request_chunk_days: 31
+    # {year} is 4 digits; {month} must be zero-padded by the caller.
+    bulk_file_template: /v1/files/v1/measurements/year={year}/month={month}/data.parquet
+  openaq:
+    base_url: https://api.openaq.org/v3
+    measurements_path: /v3/sensors/{sensor_id}/measurements
+    locations_path: /v3/locations
+    request_chunk_days: 30
+    requests_per_minute: 60
+
+api:
+  xkdr_key_env: XKDR_API_KEY
+  openaq_key_env: OPENAQ_API_KEY
+  # Public demo key published on the vendor's front page. NOT a secret; row-capped.
+  xkdr_demo_key: aqi_demo_wbf92Qx21zX-Wa_Tg8Dx1nXe
+  timeout_seconds: 30
+  max_retries: 3
+  backoff_seconds: 2.0
+  user_agent: airquality-forecasting/0.1 (portfolio project; +https://airquality.xkdr.org)
+
+app:
+  title: Air Quality Forecasting - Delhi Shadipur (PM2.5)
+  stale_after_days: 30
+  page_size_rows: 200

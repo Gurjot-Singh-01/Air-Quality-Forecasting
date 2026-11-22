@@ -1,0 +1,47 @@
+name: CI
+
+# Lint and the offline test suite. The tests make no network calls and need no
+# secrets; installing the pinned requirements is the only network access here.
+#
+# NOTE: this workflow has never run — there is no remote yet (the owner pushes in
+# P9), so the Python 3.15 availability on the runner is UNVERIFIED.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.15
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -e . --no-deps
+
+      - name: Lint with ruff
+        run: ruff check .
+
+      - name: Run the offline test suite
+        run: pytest -q
