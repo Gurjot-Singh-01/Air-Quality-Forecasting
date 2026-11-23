@@ -1,6 +1,6 @@
 # P1 — Scaffold and environment
 
-**Status:** complete — fix round applied 2026-11-22 closes D1–D8; **supervisor re-review 2026-11-22: D1–D8 accepted, D9 open (CI matrix) — one one-line fix before P2**
+**Status:** complete — fix round applied 2026-11-22 closes D1–D8; **supervisor re-review 2026-11-22: D1–D8 accepted, D9 open (CI matrix) — one one-line fix before P2**; **D9 fixed 2026-11-22** (see the closing section — the supervisor's finding and verdict above are unchanged)
 *(this line read "complete, with one blocking defect open (D1)" until 2026-11-22, when D1 was
 fixed; corrected in place and explained in the "Fix applied" section at the end)*
 **Owner actions required:** run the commit (see §4) — the commands in the implementer's report
@@ -324,3 +324,55 @@ licence obligations are recorded, the key in `.env` is genuinely read, and the s
 **Still not proven:** no collector has ever run against a live API; CI has never executed; and
 the project's central question is entirely unanswered. The honest summary is unchanged: *the
 skeleton is in place and tested; the data has not yet been fetched.*
+
+---
+
+## D9 — fixed 2026-11-22
+
+*Implementer's note. The supervisor's D9 finding and the D1–D8 verdict above are unchanged.*
+
+**What was wrong.** The D6 fix added a second matrix leg, `python-version: ["3.15", "3.13"]`,
+while `pyproject.toml` declares `requires-python = ">=3.15"`. pip enforces `Requires-Python`, so
+the 3.13 leg fails at `pip install -e . --no-deps` with *"Package 'airquality' requires a
+different Python: 3.13.x not in '>=3.15'"* — a leg that is guaranteed red on every run.
+
+**What changed.** `.github/workflows/ci.yml` only: the matrix is now `python-version: ["3.15"]`,
+and the header comment states the rule (the matrix matches `requires-python`) instead of
+describing a fallback that cannot install the package. `runs-on: ubuntu-24.04`,
+`allow-prereleases: true`, `fail-fast: false`, the interpreter in the job name and the
+25-minute timeout are unchanged. Nothing under `src/`, no test, no config and no other job step
+was touched.
+
+**Why this fix rather than the alternative.** The alternative (keep 3.13 and make the editable
+install conditional, relying on `pythonpath = ["src"]`) would test an interpreter the package
+explicitly does not support, and the cp313 wheels for the pinned `pandas==3.1.1` /
+`pyarrow==26.0.1` are unverified. If Python 3.15 is genuinely unavailable on the runner, that is
+a loud and correct failure for a project that requires 3.15.
+
+**Evidence — pyproject and the workflow now agree:**
+
+```
+pyproject.toml:  requires-python = ">=3.15"
+ci.yml:          python-version: ["3.15"]        # single leg
+ci.yml:          runs-on: ubuntu-24.04, allow-prereleases: true, fail-fast: false
+```
+
+**Local checks after the change (project venv, 2026-11-22):**
+
+```
+$ .\.venv\Scripts\python.exe -m pytest -q
+55 passed
+
+$ .\.venv\Scripts\python.exe -m ruff check .
+All checks passed!
+```
+
+**D9 is closed; CI's first run is still UNVERIFIED.** No remote exists until P9, so the workflow
+has still never executed and is not claimed to pass. The 3.15 leg remains the only claim worth
+making, and it will be settled by the first push.
+
+**D10 — not done (deliberate).** `setuptools` is still absent from the venv and from
+`requirements.txt`, so `pip install -e . --no-build-isolation` fails locally; CI is unaffected
+because build isolation fetches the backend. The prompt marked this optional and P3-scoped, and
+this phase's constraint is not to add dependencies, so it is left for P3 rather than done
+quietly. P2 does not depend on it.

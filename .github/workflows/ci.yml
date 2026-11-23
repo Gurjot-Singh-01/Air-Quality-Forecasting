@@ -4,10 +4,12 @@ name: CI
 # secrets; installing the pinned requirements is the only network access here.
 #
 # NOTE: this workflow has never run — there is no remote yet (the owner pushes in
-# P9). What would make it green: a `pandas`-equivalent wheel set for the pinned
-# versions on the runner's interpreter, which is why the matrix carries 3.13 as a
-# fallback and `allow-prereleases` is on for 3.15. Until a first run exists, every
-# CI claim is UNVERIFIED.
+# P9). The matrix carries only Python 3.15, which is what pyproject.toml declares
+# (requires-python = ">=3.15"). A 3.13 leg was tried as a fallback and removed: pip
+# enforces Requires-Python, so that leg could never install the package and would
+# have been red on every run. If 3.15 is unavailable on the runner, that is a loud
+# and correct failure for a project that requires 3.15. Until a first run exists,
+# every CI claim is UNVERIFIED.
 
 on:
   push:
@@ -29,10 +31,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
-      # One unavailable interpreter must not hide the result of the other.
+      # A single interpreter, matching requires-python in pyproject.toml. A leg on an
+      # unsupported version can never install the package, so it would be red always.
       fail-fast: false
       matrix:
-        python-version: ["3.15", "3.13"]
+        python-version: ["3.15"]
     name: lint and test (Python ${{ matrix.python-version }})
     steps:
       - name: Check out the repository
