@@ -59,5 +59,5 @@ Every progress file uses these five headings, in this order:
 | Phase | File | Status |
 |---|---|---|
 | P0 | (see `PROJECT_STATUS.md` — P0 predates this convention) | complete |
-| P1 | [`P1_progress.md`](P1_progress.md) | complete, with supervisor corrections pending |
+| P1 | [`P1_progress.md`](P1_progress.md) | fix round applied 2026-11-22 (D1–D8 closed); supervisor re-review 2026-11-22 — **accepted, D9 open** |
 | P2 | `P2_progress.md` | not started |

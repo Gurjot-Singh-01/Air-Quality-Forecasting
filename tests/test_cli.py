@@ -50,3 +50,10 @@ def test_planned_command_says_which_phase_it_lands_in(run_cli):
     result = run_cli("collect-air")
     assert result.returncode == 3
     assert "P2" in result.stdout
+
+
+def test_collect_openaq_is_reachable_from_the_cli(run_cli):
+    """D7: the module existed but no command could invoke it."""
+    result = run_cli("collect-openaq")
+    assert result.returncode == 3, result.stderr
+    assert "P2" in result.stdout

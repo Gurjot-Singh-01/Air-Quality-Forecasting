@@ -2,17 +2,17 @@
 
 ## Where we are (always current)
 
-- **Status:** Gate 0 **APPROVED with conditions** (2026-11-21) — P1 scaffold complete, awaiting the owner's commit
-- **Current phase / gate:** P1 done — next is P2 (data acquisition + audits) → **Gate 1**
-- **Last completed task:** P1 — skeleton, typed config, I/O guards, CLI, tests, CI workflow, `docs/data_sources.md`, plus corrections A1–A8 from the Gate 0 review
-- **Next action:** Owner commits P1 and sends the P2 prompt. P2 collects air + weather data and runs the coverage and weather-provenance audits → Gate 1.
+- **Status:** Gate 0 **APPROVED with conditions** (2026-11-21) — P1 complete, review defects D1–D8 fixed 2026-11-22, awaiting the owner's commit
+- **Current phase / gate:** P1 fix round done — next is P2 (data acquisition + audits) → **Gate 1**
+- **Last completed task:** P1 fix round (2026-11-22) — the eight P1 review defects closed; **55** offline tests pass, `ruff` clean, `.env` key now actually used
+- **Next action:** Owner commits P1 (scaffold + fix round) and sends the P2 prompt. P2 collects air + weather data and runs the coverage and weather-provenance audits → Gate 1.
 - **Blockers / things only the owner can provide:**
-  1. ~~An XKDR API key~~ — **resolved 2026-11-21:** the owner supplied a personal key in `.env` (`XKDR_API_KEY`). It is wanted for bulk Parquet and reproducibility but is **not a blocker**: the demo key serves `/v1/measurements` for every year, capped at 10,000 rows per query, so P2 can proceed either way.
+  1. ~~An XKDR API key~~ — **resolved 2026-11-21, wired up 2026-11-22:** the key is **configured** in `.env` as `XKDR_API_KEY`, and `config.load_env_file()` now loads that file at import time (`override=False`), so `io.api_key()` uses it. The implementer never reads, prints or copies the value; the evidence is `api_key()` reporting `USING DEMO KEY? False` without exposing it. The demo key stays a fallback only (10,000 rows/query, no non-2024 bulk Parquet).
   2. ~~Approval of the plan~~ — **given 2026-11-21** at Gate 0, with corrections A1–A8 now applied.
   3. ~~Approval of the station~~ — **given 2026-11-21:** Delhi Shadipur (`site_113`) accepted, with `site_115`/`site_114` as same-city backups and Lucknow/Kanpur for cross-city robustness.
   4. ~~An OpenAQ key~~ — **resolved 2026-11-21:** the owner supplied one (`OPENAQ_API_KEY`), used only for independent cross-validation of a sample of readings.
   - Remaining owner action: **run the P1 commit** (the assistant is not permitted to run Git in this phase).
-- **Last updated:** 2026-11-21
+- **Last updated:** 2026-11-22
 
 ---
 
@@ -192,6 +192,7 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-21 | XKDR access model recorded correctly: demo key covers **all years** on `/v1/measurements` (10,000-row cap); only **bulk Parquet is 2024-only**. A `User-Agent` header is mandatory | "demo key is 2024-only" (wrong); no header | Verified by query and by the vendor's own `/v1/files` behaviour. Without a `User-Agent`, Cloudflare returns 403 `error code: 1010` even with a valid key — `io.py` always sends one. `io.py` also asserts `x-truncated == false` and a non-zero `x-row-count`, because a truncated or empty 200 is the failure mode that would otherwise corrupt P2 silently |
 | 2026-11-21 | **OpenAQ added as a cross-validation source** (key supplied by the owner) | ignore OpenAQ; rely on Vonter only | Independent re-derivation of the same CPCB feed with per-location licences. Used **only** to compare a sample of readings and to report agreement statistics, never as a training input, so its licence cannot reach any committed artefact. Client lives behind `collect_openaq.py` in P2 |
 | 2026-11-21 | `tzdata` added as a dependency | rely on pandas' bundled timezone handling | `zoneinfo` on Windows ships no IANA database; `tzdata` makes `ZoneInfo("Asia/Kolkata")` work on the owner's machine and in CI without a system package |
+| 2026-11-22 | **`.env` is loaded by `config.py` at import** (`load_dotenv(..., override=False)`), and `io.api_key()` reads the env-var name and demo key from `config.yaml` | load `.env` in every entry point; keep the key literal in `io.py` | python-dotenv was already a dependency but nothing called it, so the owner's key was silently ignored (P1 defect D1). One import-time load in the module that owns `PROJECT_ROOT` fixes it for the CLI, the app and the tests at once. `override=False` keeps shell/CI variables authoritative. The config keys are no longer dead code (D4) |
 | 2026-11-21 | P1 tree deviations: `data/raw|interim|processed/README.md` instead of only `.gitkeep`; `reports/figures/` and `docs/architecture/` hold `.gitkeep`; package is `src/airquality/` with `python -m airquality` | follow the tree literally | The layer READMEs explain why each layer is git-ignored, which a bare `.gitkeep` cannot; nothing else changed |
 
 ## Experiment log
@@ -229,6 +230,9 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-21 | `python -m pytest -q` | **45 passed** in 2.9 s (first run: 44 passed, 1 failed — my own over-broad "no absolute path" regex rejected legitimate API paths like `/v1/meta`; the test was rewritten to check the `paths:` section, not the whole file) |
 | 2026-11-21 | `ruff check .` | **All checks passed** (after fixing 5 × E501 and 1 × UP035) |
 | 2026-11-21 | `python -m airquality --help`, `config`, `validate` | all exit 0; `validate` prints `configuration OK` |
+| 2026-11-22 | `python -c "from airquality.io import api_key; …"` (D1 proof) | `USING DEMO KEY? False`, `KEY LENGTH: 47` — the `.env` key is now the key in use; the value was never printed |
+| 2026-11-22 | `python -m pytest -q` (after the P1 fix round) | **55 passed** in 3.69 s — 45 before, 10 new tests |
+| 2026-11-22 | `ruff check .` and `ruff check --target-version py315` | `All checks passed!` for both — py315 is a valid target for ruff 0.17.6 |
 
 ---
 
@@ -269,7 +273,7 @@ The master prompt's tree, with four deliberate simplifications:
 
 All five were raised at Gate 0 and are resolved as of 2026-11-21. Kept here as the record of what was asked.
 
-1. **XKDR key.** ~~Should I build against the demo key or wait for a real one?~~ **Answered: key supplied** in `.env` as `XKDR_API_KEY`. The demo-key restriction was also corrected (A1): it limits rows and bulk-file months, not years.
+1. **XKDR key.** ~~Should I build against the demo key or wait for a real one?~~ **Answered: the key is configured** in `.env` as `XKDR_API_KEY`, and since 2026-11-22 the code loads that file at import (`config.load_env_file`, `override=False`) so the key is genuinely the one in use — verified by `USING DEMO KEY? False`. **The key's value is never read, printed or committed by the implementer.** The demo-key restriction was also corrected (A1): it limits rows and bulk-file months, not years.
 2. **OpenAQ key.** ~~Do you want one for cross-validation?~~ **Answered: supplied** (`OPENAQ_API_KEY`). Cross-validation is in scope for P2, as a sampling check only.
 3. **Station.** ~~Do you accept Delhi, Shadipur (site_113)?~~ **Answered: approved**, with `site_115`/`site_114` as same-city backups and Lucknow/Kanpur for cross-city robustness.
 4. **Commit policy for derived data.** ~~May a small CC BY 4.0 derived sample be committed?~~ **Answered: approved**, with attribution. Still bounded: no raw data, no Vonter-derived artefact, nothing large.
@@ -318,6 +322,17 @@ Deviations from the P1 prompt's tree (all recorded in the decision log):
 - `data/app/README.md` is committed alongside its `.gitkeep` because that layer *is* committed.
 - `collect_openaq.py` added as a stub — the owner supplied an OpenAQ key, and the phase `P2`
   contract is clearer if the cross-check has a module from the start.
+
+### P1 fix round (2026-11-22)
+
+The supervisor's P1 review found eight defects (`docs/gates/p1_fix_prompt.md`,
+`docs/progress/P1_progress.md` §4). All are closed: `.env` is loaded at import (D1), the
+status file no longer implies the key is visible (D2), `downcast()` now does what its docstring
+says and leaves inexact float columns at 64-bit (D3), the key env-var name and demo key come
+from `configs/config.yaml` only (D4), ruff targets `py315` (D5), CI has a `fail-fast: false`
+matrix over 3.15/3.13 with `allow-prereleases` on `ubuntu-24.04` (D6), `collect-openaq` is a
+registered command (D7), and `docs/progress/` now carries the phase trail (D8). Evidence is in
+`docs/progress/P1_progress.md`.
 
 Known gaps, honestly: `pip install -e .` warns that `project.license` as a table is deprecated
 (fixed by using the SPDX string); the CI workflow has never run, because there is no remote

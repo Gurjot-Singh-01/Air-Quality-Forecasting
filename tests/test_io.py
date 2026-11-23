@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
+import airquality.io as io_module
 from airquality.io import (
-    DEMO_KEY,
     FetchError,
     InsufficientRowsError,
     TruncatedResponseError,
@@ -111,24 +112,46 @@ def test_row_count_without_any_evidence_raises():
 
 
 # ---------------------------------------------------------------- keys
-def test_missing_personal_key_falls_back_loudly(monkeypatch):
-    monkeypatch.delenv("XKDR_API_KEY", raising=False)
+def test_missing_personal_key_falls_back_loudly(config, monkeypatch):
+    monkeypatch.delenv(config.api["xkdr_key_env"], raising=False)
     with pytest.warns(RuntimeWarning, match="demo key"):
-        assert api_key() == DEMO_KEY
+        assert api_key() == config.api["xkdr_demo_key"]
 
 
-def test_personal_key_wins_and_is_silent(monkeypatch):
-    monkeypatch.setenv("XKDR_API_KEY", "personal-test-key")
+def test_personal_key_wins_and_is_silent(config, monkeypatch):
+    monkeypatch.setenv(config.api["xkdr_key_env"], "personal-test-key")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         assert api_key() == "personal-test-key"
     assert caught == []
 
 
-def test_fallback_can_be_disabled(monkeypatch):
-    monkeypatch.delenv("XKDR_API_KEY", raising=False)
+def test_fallback_can_be_disabled(config, monkeypatch):
+    monkeypatch.delenv(config.api["xkdr_key_env"], raising=False)
     with pytest.raises(FetchError, match="not set"):
         api_key(demo_key=None)
+
+
+def test_key_env_var_name_and_demo_key_come_from_the_config(monkeypatch):
+    # Proves api_key() reads the config mapping rather than a module constant:
+    # the names below exist only in this test's fake settings block.
+    monkeypatch.setattr(
+        io_module,
+        "_API_SETTINGS",
+        {"xkdr_key_env": "AIRQUALITY_TEST_ONLY_KEY", "xkdr_demo_key": "aqi_demo_test_only"},
+    )
+    monkeypatch.delenv("AIRQUALITY_TEST_ONLY_KEY", raising=False)
+    with pytest.warns(RuntimeWarning, match="demo key"):
+        assert api_key() == "aqi_demo_test_only"
+    monkeypatch.setenv("AIRQUALITY_TEST_ONLY_KEY", "from-the-configured-name")
+    assert api_key() == "from-the-configured-name"
+
+
+def test_io_module_holds_no_demo_key_literal():
+    # D4: the demo key lives in configs/config.yaml only, never in code.
+    assert not hasattr(io_module, "DEMO_KEY")
+    source = Path(io_module.__file__ or "").read_text(encoding="utf-8")
+    assert "aqi_demo_" not in source
 
 
 # ---------------------------------------------------------------- parquet
@@ -161,3 +184,37 @@ def test_downcast_narrows_floats_and_keeps_values():
     narrowed = downcast(frame)
     assert narrowed["x"].dtype == "float32"
     assert narrowed["x"].tolist() == [1.0, 2.5]
+
+
+def test_downcast_leaves_a_float_column_that_would_lose_precision():
+    # 0.1 has no exact float32 representation, so the round trip changes it.
+    frame = pd.DataFrame({"ratio": [0.1, 0.3]})
+    narrowed = downcast(frame)
+    assert narrowed["ratio"].dtype == "float64"
+    pd.testing.assert_series_equal(narrowed["ratio"], frame["ratio"])
+
+
+def test_downcast_treats_missing_floats_as_exact():
+    frame = pd.DataFrame({"pm25": [12.5, float("nan")]})
+    narrowed = downcast(frame)
+    assert narrowed["pm25"].dtype == "float32"
+    assert narrowed["pm25"].isna().tolist() == [False, True]
+
+
+def test_downcast_narrows_in_range_integers_and_leaves_out_of_range_ones():
+    small = downcast(pd.DataFrame({"count": pd.Series([1, 2, 3], dtype="int64")}))
+    huge = downcast(pd.DataFrame({"count": pd.Series([2**40], dtype="int64")}))
+    assert small["count"].dtype == "int32"
+    assert huge["count"].dtype == "int64"
+
+
+def test_downcast_never_touches_datetimes_or_objects():
+    frame = pd.DataFrame(
+        {
+            "when": pd.to_datetime(["2024-01-01 00:00", "2024-01-01 01:00"]),
+            "label": ["a", "b"],
+        }
+    )
+    narrowed = downcast(frame)
+    assert narrowed["when"].dtype == frame["when"].dtype
+    assert narrowed["label"].dtype == frame["label"].dtype

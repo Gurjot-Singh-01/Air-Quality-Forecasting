@@ -1,6 +1,8 @@
 # P1 — Scaffold and environment
 
-**Status:** complete, **with one blocking defect open** (D1 below)
+**Status:** complete — fix round applied 2026-11-22 closes D1–D8; **supervisor re-review 2026-11-22: D1–D8 accepted, D9 open (CI matrix) — one one-line fix before P2**
+*(this line read "complete, with one blocking defect open (D1)" until 2026-11-22, when D1 was
+fixed; corrected in place and explained in the "Fix applied" section at the end)*
 **Owner actions required:** run the commit (see §4) — the commands in the implementer's report
 were bash and would have failed in PowerShell
 **Started:** 2026-11-21 · **Completed:** 2026-11-21
@@ -183,3 +185,142 @@ it becomes verifiable the moment D1 is fixed and one real request is made.
 
 **One sentence for the README:** *the skeleton is in place and tested; the data has not yet
 been fetched.*
+
+---
+
+## Fix applied (P1 corrections) — 2026-11-22
+
+All eight defects from the supervisor's review (`docs/gates/p1_fix_prompt.md`) are closed.
+Nothing in the supervisor's sections above was edited; the only change outside this section is
+the status line, which was corrected in place and is explained there.
+
+| Defect | What changed | Evidence |
+|---|---|---|
+| **D1** — `.env` never read | `config.py` gained `load_env_file()` and calls it once at import: `load_dotenv(<project root>/.env, override=False)`. A missing file returns `False` instead of raising, so a fresh clone and CI still import. `io.api_key()` is unchanged in behaviour. | `USING DEMO KEY? False`, `KEY LENGTH: 47` (key value never printed). Tests: `test_a_key_written_to_a_dotenv_file_is_picked_up`, `test_an_existing_environment_variable_beats_the_dotenv_file`, `test_a_missing_dotenv_file_is_not_an_error` |
+| **D2** — status file implied the key was in use | `PROJECT_STATUS.md` now says the key is **configured** in `.env`, that the code loads it, and that the value is never read or printed by the implementer. | Read `PROJECT_STATUS.md` — "Blockers" item 1 and "Questions only you can answer" item 1 |
+| **D3** — `downcast()` docstring contradicted the code | Took option **(a)**: a float column is narrowed only when `float64 → float32 → float64` reproduces every value exactly (NaN compares equal). Inexact columns stay float64. Docstring now describes that and says why PM2.5 symptoms narrow in practice. | Tests: `test_downcast_leaves_a_float_column_that_would_lose_precision` (0.1 stays float64), `test_downcast_treats_missing_floats_as_exact`, `test_downcast_narrows_in_range_integers_and_leaves_out_of_range_ones`, `test_downcast_never_touches_datetimes_or_objects`; the pre-existing `test_downcast_narrows_floats_and_keeps_values` still pins the narrowing case |
+| **D4** — two sources of truth for the key | The `DEMO_KEY` constant is gone from `io.py`. `api_key()` reads `api.xkdr_key_env` and `api.xkdr_demo_key` from the loaded config; `env_var=` and `demo_key=None` still work as explicit overrides. `DEMO_KEY` is no longer imported by the tests. | `test_key_env_var_name_and_demo_key_come_from_the_config` (monkeypatches the settings block to names that exist nowhere else), `test_io_module_holds_no_demo_key_literal`, `test_missing_personal_key_falls_back_loudly` (asserts against `config.api["xkdr_demo_key"]`) |
+| **D5** — ruff target `py313` | `target-version = "py315"` with a comment that states the requirement and the verification, not a claim about "newest stable". | `ruff check --target-version py315` → `All checks passed!`; `ruff check .` → `All checks passed!` |
+| **D6** — CI never ran on 3.15 | `runs-on: ubuntu-24.04`, `strategy.fail-fast: false`, matrix `["3.15", "3.13"]`, `allow-prereleases: true`, job name includes the interpreter version. The comment now says what would make it green instead of only that it has never run. | Read `.github/workflows/ci.yml`. **Still UNVERIFIED** — no remote exists until P9, so the workflow has not been executed and is not claimed to pass |
+| **D7** — `collect_openaq.py` unreachable | Registered `collect-openaq: P2` in `PLANNED_COMMANDS`, so `python -m airquality collect-openaq` exits 3 with the phase message. Chosen over documenting it as internal-only because P2 will want a manual cross-check run. The module itself was not touched. | `test_collect_openaq_is_reachable_from_the_cli` |
+| **D8** — no `docs/progress/` trail | This file follows the five-section convention; the index in `docs/progress/README.md` was updated; this "Fix applied" section is the implementer's record. The supervisor's sections are untouched. | Read this file and the README index |
+
+**Real command output, 2026-11-22 (project venv):**
+
+```
+$ .\.venv\Scripts\python.exe -m pytest -q
+.......................................................                  [100%]
+55 passed in 3.69s
+
+$ .\.venv\Scripts\python.exe -m ruff check .
+All checks passed!
+
+$ .\.venv\Scripts\python.exe -c "... api_key() ..."
+USING DEMO KEY? False
+KEY LENGTH: 47
+
+$ .\.venv\Scripts\python.exe -m ruff check --target-version py315 --select E,F .
+All checks passed!
+```
+
+**Test count:** 45 before, **55 after** (+10, none weakened or deleted). New tests:
+`test_a_key_written_to_a_dotenv_file_is_picked_up`,
+`test_an_existing_environment_variable_beats_the_dotenv_file`,
+`test_a_missing_dotenv_file_is_not_an_error`,
+`test_key_env_var_name_and_demo_key_come_from_the_config`,
+`test_io_module_holds_no_demo_key_literal`,
+`test_downcast_leaves_a_float_column_that_would_lose_precision`,
+`test_downcast_treats_missing_floats_as_exact`,
+`test_downcast_narrows_in_range_integers_and_leaves_out_of_range_ones`,
+`test_downcast_never_touches_datetimes_or_objects`,
+`test_collect_openaq_is_reachable_from_the_cli`.
+
+**Not fixed, deliberately.** The CI workflow's first run, and whether Python 3.15 has a
+`setup-python` build on `ubuntu-24.04`, remain UNVERIFIED until a remote exists. No data was
+fetched and no other phase stub was touched.
+
+**What is still not proven:** that a *live* XKDR request uses the personal key end to end. The
+key is now read from `.env` and the demo-key warning no longer fires, but P2 makes the first
+real request, so "the project can collect data" stays UNVERIFIED until then.
+
+---
+
+## Supervisor re-review — 2026-11-22 `[SUPERVISOR]`
+
+**Verdict: D1–D8 accepted. One new defect (D9) introduced by the D6 fix is open.**
+
+### Independent re-verification
+
+Every claim in the "Fix applied" section above was re-checked by the supervisor, in the project
+venv, without relying on the implementer's report.
+
+| Check | Result |
+|---|---|
+| `pytest -q` | **55 passed in 4.67s** — matches; 0 failures, 0 skipped |
+| `ruff check .` | **All checks passed!** |
+| `python -m airquality validate` | exit 0, `configuration OK` |
+| **D1 proof** | `USING DEMO KEY? False`, `KEY LENGTH: 47`, **no demo-key warning**. The owner's key is now the one in use. **Accepted.** |
+| D4 — key literals in `src/` | Grep for `aqi_demo_\|XKDR_API_KEY` across `src/airquality/*.py`: **none**. Both names now live only in `configs/config.yaml`. **Accepted.** |
+| D3 — `downcast()` | Now narrows a float column only when `float64 → float32 → float64` reproduces every value exactly (`np.array_equal(..., equal_nan=True)`); inexact columns stay float64. The docstring and the code now agree, and it explains why PM2.5 narrows in practice. **Accepted** (option (a) was the right call). |
+| D5 — ruff target | `target-version = "py315"`, comment corrected. **Accepted.** |
+| D7 — `collect-openaq` | `python -m airquality collect-openaq` → exit 3 with the phase message. **Accepted.** |
+| D2 — status wording | `PROJECT_STATUS.md` now says the key is *configured* and that the value is never read or printed. **Accepted.** |
+| D8 — progress trail | `docs/progress/README.md` index updated; this file has the five required sections plus the implementer's record. The supervisor's sections above were not edited. **Accepted.** |
+| Source encoding | Checked directly as UTF-8: no mojibake in `io.py`. A console rendering artefact in an earlier supervisor read — **not** a file defect. |
+
+### D9 — **NEW, OPEN.** The CI matrix contradicts `requires-python`. `[SUPERVISOR]`
+
+The D6 fix added a second matrix leg, `python-version: ["3.15", "3.13"]`, while `pyproject.toml`
+declares `requires-python = ">=3.15"`. pip enforces `Requires-Python`, so the 3.13 leg **cannot
+pass**: `pip install -e . --no-deps` fails with *"Package 'airquality' requires a different
+Python: 3.13.x not in '>=3.15'"*.
+
+**Evidence.** `src/airquality.egg-info/PKG-INFO` carries `Requires-Python: >=3.15`, and the
+specifier pip evaluates rejects 3.13 and 3.14:
+
+```
+3.13.7: allowed=False
+3.14.0: allowed=False
+3.15.2: allowed=True
+```
+
+**Why this matters more than a red badge.** A matrix leg that is *guaranteed* to fail is worse
+than no fallback: it makes CI permanently red and teaches the owner to ignore a red CI signal.
+The 3.15 leg is the one that matters; 3.13 was added as insurance and is in fact unrunnable.
+
+**Required fix.** Make the matrix match the project's declared support: `["3.15"]` only, keeping
+`ubuntu-24.04`, `allow-prereleases: true` and `fail-fast: false`. If Python 3.15 is genuinely
+unavailable on the runner, that is a loud, correct failure for a project that requires 3.15 —
+not something to paper over by testing on an unsupported interpreter.
+
+*Alternative* (only if a genuine multi-interpreter signal is wanted): keep the 3.13 leg but make
+the editable install conditional, because `pyproject.toml` already sets
+`pythonpath = ["src"]` for pytest — so `pytest -q` and `ruff check .` run without the package
+being installed. Note that the pinned `pandas==3.1.1` / `pyarrow==26.0.1` wheels for cp313
+would also need checking.
+
+### D10 — **P3, observational.** The build backend is not in the lock file
+
+`setuptools` is absent from the venv and from `requirements.txt`, so `pip install -e . --no-deps`
+works only because pip's **build isolation** downloads it. `pip install -e . --no-build-isolation`
+fails locally with `Cannot import build backend 'setuptools.build_meta'`. CI is unaffected
+(build isolation downloads it there too), but a "single lock file" philosophy argues for pinning
+the backend explicitly — add `setuptools>=68` to the dev extra and to the lock. Low priority.
+
+### P1 is accepted
+
+With D9 open, P1 is **accepted with one one-line configuration fix outstanding**. The blocker
+is cleared: the personal key is read, the guards are real, the corrections are in place, and the
+phase record is honest about what remains unproven. **P2 may start once D9 is closed** — it does
+not need a remote, and it does not need CI.
+
+### Updated §5 boundary
+
+**Proven now:** the skeleton runs, the configuration is strict and self-validating, the three
+silent-failure modes are guarded and tested, the Gate 0 corrections are in the status file, the
+licence obligations are recorded, the key in `.env` is genuinely read, and the suite is green
+(55 tests).
+
+**Still not proven:** no collector has ever run against a live API; CI has never executed; and
+the project's central question is entirely unanswered. The honest summary is unchanged: *the
+skeleton is in place and tested; the data has not yet been fetched.*

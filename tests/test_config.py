@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from airquality.config import (
     REQUIRED_TOP_LEVEL_KEYS,
     ConfigError,
     load_config,
+    load_env_file,
     validate_config,
 )
 
@@ -130,3 +132,32 @@ def test_missing_section_is_a_load_error(tmp_path):
 def test_missing_config_file_is_reported(tmp_path):
     with pytest.raises(ConfigError, match="not found"):
         load_config(tmp_path / "does_not_exist.yaml")
+
+
+# ---------------------------------------------------------------- .env loading
+def test_a_key_written_to_a_dotenv_file_is_picked_up(tmp_path, monkeypatch):
+    """D1: without this, the owner's key in .env is silently ignored at runtime."""
+    name = "AIRQUALITY_TEST_DOTENV_PICKUP"
+    monkeypatch.delenv(name, raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"{name}=from-the-dotenv-file\n", encoding="utf-8")
+    assert load_env_file(env_file) is True
+    try:
+        assert os.environ[name] == "from-the-dotenv-file"
+    finally:
+        os.environ.pop(name, None)
+
+
+def test_an_existing_environment_variable_beats_the_dotenv_file(tmp_path, monkeypatch):
+    """override=False: a shell or CI variable must win over the file."""
+    name = "AIRQUALITY_TEST_DOTENV_OVERRIDE"
+    monkeypatch.setenv(name, "from-the-shell")
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"{name}=from-the-dotenv-file\n", encoding="utf-8")
+    load_env_file(env_file)
+    assert os.environ[name] == "from-the-shell"
+
+
+def test_a_missing_dotenv_file_is_not_an_error(tmp_path, monkeypatch):
+    monkeypatch.delenv("AIRQUALITY_TEST_DOTENV_ABSENT", raising=False)
+    assert load_env_file(tmp_path / "no-such.env") is False

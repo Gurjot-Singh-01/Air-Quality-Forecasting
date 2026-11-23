@@ -4,7 +4,10 @@ name: CI
 # secrets; installing the pinned requirements is the only network access here.
 #
 # NOTE: this workflow has never run — there is no remote yet (the owner pushes in
-# P9), so the Python 3.15 availability on the runner is UNVERIFIED.
+# P9). What would make it green: a `pandas`-equivalent wheel set for the pinned
+# versions on the runner's interpreter, which is why the matrix carries 3.13 as a
+# fallback and `allow-prereleases` is on for 3.15. Until a first run exists, every
+# CI claim is UNVERIFIED.
 
 on:
   push:
@@ -21,16 +24,25 @@ concurrency:
 
 jobs:
   lint-and-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # ubuntu-24.04 explicitly: 3.15 builds appear there first, and `ubuntu-latest`
+    # is a moving target that can lag behind it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      # One unavailable interpreter must not hide the result of the other.
+      fail-fast: false
+      matrix:
+        python-version: ["3.15", "3.13"]
+    name: lint and test (Python ${{ matrix.python-version }})
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.15
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: "3.15"
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
           cache: pip
           cache-dependency-path: requirements.txt
 

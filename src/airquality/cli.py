@@ -24,6 +24,7 @@ from airquality.config import (
 PLANNED_COMMANDS = {
     "collect-air": "P2",
     "collect-weather": "P2",
+    "collect-openaq": "P2",
     "audit": "P2",
     "clean": "P3",
     "build-features": "P4",

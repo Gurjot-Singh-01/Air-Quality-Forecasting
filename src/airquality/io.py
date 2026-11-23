@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -38,10 +39,9 @@ from airquality.config import PROJECT_ROOT, load_config
 
 logger = logging.getLogger(__name__)
 
-#: Public demo key, printed on the vendor's front page. NOT a secret. It is
-#: capped at 10,000 rows per query and cannot fetch non-2024 bulk Parquet, so it
-#: is a convenience fallback for exploration, never the intended production path.
-DEMO_KEY = "aqi_demo_wbf92Qx21zX-Wa_Tg8Dx1nXe"
+#: Sentinel meaning "use ``api.xkdr_demo_key`` from the config". ``None`` passed
+#: explicitly means "no demo key at all", which makes :func:`api_key` raise.
+_DEMO_KEY_FROM_CONFIG = object()
 
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 
@@ -71,26 +71,39 @@ def api_settings() -> Mapping[str, Any]:
     return _API_SETTINGS
 
 
-def api_key(env_var: str = "XKDR_API_KEY", *, demo_key: str | None = DEMO_KEY) -> str:
-    """Return the key for ``env_var``, falling back to the public demo key.
+def api_key(
+    env_var: str | None = None, *, demo_key: str | None | object = _DEMO_KEY_FROM_CONFIG
+) -> str:
+    """Return the key named by ``api.xkdr_key_env``, falling back to the demo key.
 
-    The fallback is loud on purpose: it is row-capped and cannot fetch bulk
-    Parquet, which is exactly the kind of limitation that is easy to forget
-    halfway through a download.
+    Both names come from ``configs/config.yaml`` — ``api.xkdr_key_env`` and
+    ``api.xkdr_demo_key`` — so the YAML is the single source of truth and this
+    module holds no key literal. The demo key is published on the vendor's front
+    page and is **not** a secret, which is why keeping it in the config is fine.
+
+    ``env_var=`` overrides the variable name; ``demo_key=None`` disables the
+    fallback so a missing key raises instead of silently going row-capped.
+
+    The fallback is loud on purpose: the demo key is capped at 10,000 rows per
+    query and cannot fetch non-2024 bulk Parquet, which is exactly the kind of
+    limitation that is easy to forget halfway through a download.
     """
-    value = os.environ.get(env_var, "").strip()
+    settings = api_settings()
+    name = env_var or str(settings["xkdr_key_env"])
+    fallback = settings["xkdr_demo_key"] if demo_key is _DEMO_KEY_FROM_CONFIG else demo_key
+    value = os.environ.get(name, "").strip()
     if value:
         return value
-    if demo_key is None:
-        raise FetchError(f"{env_var} is not set and no demo key is allowed for this endpoint")
+    if not fallback:
+        raise FetchError(f"{name} is not set and no demo key is allowed for this endpoint")
     warnings.warn(
-        f"{env_var} is not set: falling back to the public XKDR demo key. It is capped at "
+        f"{name} is not set: falling back to the public XKDR demo key. It is capped at "
         "10,000 rows per query and cannot download non-2024 bulk Parquet. Put a personal "
         "key in .env to fetch full history.",
         RuntimeWarning,
         stacklevel=2,
     )
-    return demo_key
+    return str(fallback)
 
 
 def request_headers(
@@ -356,12 +369,24 @@ def read_parquet(path: str | Path, columns: list[str] | None = None) -> pd.DataF
 def downcast(frame: pd.DataFrame) -> pd.DataFrame:
     """Shrink float64/int64 to the smallest safe dtype, to fit in 8 GB of RAM.
 
-    Values are only narrowed when the conversion is exact for this frame's range;
-    otherwise the column is left alone. Never narrows datetimes or object columns.
+    A column is narrowed **only when every value survives the round trip
+    exactly**: ``float64 -> float32 -> float64`` must reproduce the original
+    value for every row (NaN compares equal to NaN), and ``int64 -> int32`` is
+    only allowed when no value is missing and every value fits the int32 range.
+    Anything else is left at full width, so a precision loss can never be silent.
+
+    In practice this project's PM2.5 column narrows: µg/m³ values carry two
+    decimals and stay far below ``float32``'s ~7 significant digits. Derived
+    ratios such as ``pm25 / pm10`` usually do not, and stay float64 — which is
+    exactly what the check is for. Datetimes, booleans and object columns are
+    never touched.
     """
     result = frame.copy()
     for column in result.select_dtypes(include=["float64"]).columns:
-        result[column] = result[column].astype("float32")
+        values = result[column]
+        narrowed = values.astype("float32")
+        if np.array_equal(narrowed.to_numpy(dtype="float64"), values.to_numpy(), equal_nan=True):
+            result[column] = narrowed
     for column in result.select_dtypes(include=["int64"]).columns:
         values = result[column]
         if values.isna().any():

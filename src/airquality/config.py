@@ -14,6 +14,9 @@ Design notes
   relative.
 * :func:`validate_config` returns a list of problems rather than raising, so the
   CLI can print all of them at once.
+* ``.env`` is loaded **once, at import time**, by :func:`load_env_file`. Every
+  module then sees the same environment whether it was started from the CLI, from
+  Streamlit or from a test.
 """
 
 from __future__ import annotations
@@ -24,9 +27,33 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "configs" / "config.yaml"
+ENV_FILE = PROJECT_ROOT / ".env"
+
+
+def load_env_file(path: str | Path | None = None) -> bool:
+    """Load a ``.env`` file into ``os.environ`` and report whether it was found.
+
+    Called once at import time so the owner's key in ``.env`` is actually used by
+    ``io.api_key()``. ``override=False`` is deliberate: a variable set in the
+    shell or by CI must win over the file, so a stale local ``.env`` can never
+    silently replace a deployment's real configuration.
+
+    The path defaults to ``<project root>/.env``. A **missing file is not an
+    error**: a fresh clone and CI have no ``.env``, and the package must still
+    import there. Tests pass a file inside ``tmp_path`` so they never touch the
+    owner's real ``.env``.
+    """
+    target = Path(path) if path is not None else ENV_FILE
+    if not target.is_file():
+        return False
+    return bool(load_dotenv(target, override=False))
+
+
+load_env_file()
 
 REQUIRED_TOP_LEVEL_KEYS = (
     "project",
