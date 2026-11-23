@@ -44,12 +44,15 @@ station:
       latitude: 28.6811736
       longitude: 77.3025234
   cross_city:
-    - id: site_297
-      name: Talkatora District Industries Center, Lucknow - CPCB
+    # P2 (2026-11-23): site_272 replaced site_297. The P0 audit had 362 usable 2024
+    # days and 89 winter days at site_272 versus 353/82 at site_297, and the P2 brief
+    # selects the denser record. The coverage audit decides if that holds.
+    - id: site_272
+      name: Kendriya Vidyalaya, Lucknow - CPCB
       city: Lucknow
       state: Uttar Pradesh
-      latitude: 26.83399722
-      longitude: 80.8917361
+      latitude: 26.906111
+      longitude: 80.948222
     - id: site_276
       name: Nehru Nagar, Kanpur - UPPCB
       city: Kanpur
@@ -73,7 +76,11 @@ lags: [1, 2, 3, 6, 12, 24, 48, 168]
 rolling_windows: [3, 6, 12, 24, 168]
 
 splits:
-  train_start: 2009-01-01
+  # Corrected in P2 (2026-11-23), with evidence in reports/audit/station_stability.md and
+  # air_coverage.md: site_113 reports NO PM2.5 before 2015-03-23. The 2009 metadata
+  # first_seen describes the station's gaseous pollutants only. A training window starting
+  # in 2009 would make the walk-forward folds begin in years with no target at all.
+  train_start: 2015-01-01
   train_end: 2024-08-31
   test_start: 2024-09-01
   test_end: 2025-08-31
@@ -145,15 +152,20 @@ data:
     # {year} is 4 digits; {month} must be zero-padded by the caller.
     bulk_file_template: /v1/files/v1/measurements/year={year}/month={month}/data.parquet
   openaq:
+    # base_url already carries /v3, so the paths below must not repeat it (P2 fix:
+    # they did, and every request went to /v3/v3/... and returned 404).
     base_url: https://api.openaq.org/v3
-    measurements_path: /v3/sensors/{sensor_id}/measurements
-    locations_path: /v3/locations
+    measurements_path: /sensors/{sensor_id}/measurements
+    locations_path: /locations
     request_chunk_days: 30
     requests_per_minute: 60
 
 api:
   xkdr_key_env: XKDR_API_KEY
   openaq_key_env: OPENAQ_API_KEY
+  # Politeness delay between requests. ~1,400 monthly requests at 1 s is ~25 min;
+  # the API has no published rate limit for an own key, so this is courtesy, not a cap.
+  request_delay_seconds: 1.0
   # Public demo key published on the vendor's front page. NOT a secret; row-capped.
   xkdr_demo_key: aqi_demo_wbf92Qx21zX-Wa_Tg8Dx1nXe
   timeout_seconds: 30

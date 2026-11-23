@@ -1,0 +1,300 @@
+{
+ "model": "gfs_seamless",
+ "dates": [
+  "2023-03-01",
+  "2024-01-01",
+  "2025-07-01"
+ ],
+ "previous_runs": {
+  "window": [
+   "2025-06-01",
+   "2025-06-11"
+  ],
+  "lead_times": [
+   0,
+   6,
+   12,
+   24,
+   48,
+   72
+  ],
+  "identical_across_leads": true,
+  "identical_to_historical_forecast": true
+ },
+ "effective_lead": {
+  "anchor": "2026-05-01T00:00:00+00:00",
+  "runs": 25,
+  "run_inits": [
+   "2026-04-28T00:00:00+00:00",
+   "2026-04-28T06:00:00+00:00",
+   "2026-04-28T12:00:00+00:00",
+   "2026-04-28T18:00:00+00:00",
+   "2026-04-29T00:00:00+00:00",
+   "2026-04-29T06:00:00+00:00",
+   "2026-04-29T12:00:00+00:00",
+   "2026-04-29T18:00:00+00:00",
+   "2026-04-30T00:00:00+00:00",
+   "2026-04-30T06:00:00+00:00",
+   "2026-04-30T12:00:00+00:00",
+   "2026-04-30T18:00:00+00:00",
+   "2026-05-01T00:00:00+00:00",
+   "2026-05-01T06:00:00+00:00",
+   "2026-05-01T12:00:00+00:00",
+   "2026-05-01T18:00:00+00:00",
+   "2026-05-02T00:00:00+00:00",
+   "2026-05-02T06:00:00+00:00",
+   "2026-05-02T12:00:00+00:00",
+   "2026-05-02T18:00:00+00:00",
+   "2026-05-03T00:00:00+00:00",
+   "2026-05-03T06:00:00+00:00",
+   "2026-05-03T12:00:00+00:00",
+   "2026-05-03T18:00:00+00:00",
+   "2026-05-04T00:00:00+00:00"
+  ],
+  "valid_window": [
+   "2026-04-28T00:00:00+00:00",
+   "2026-05-04T23:00:00+00:00"
+  ],
+  "valid_hours": 168,
+  "matched": 156,
+  "unmatched": 12,
+  "ambiguous": 23,
+  "distribution": {
+   "0": 20,
+   "1": 22,
+   "2": 20,
+   "3": 23,
+   "4": 22,
+   "5": 21,
+   "16": 1,
+   "37": 1,
+   "64": 1,
+   "77": 1,
+   "108": 1
+  },
+  "max_lead_observed": 108,
+  "deployable_lead": 5,
+  "stray_leads": {
+   "16": 1,
+   "37": 1,
+   "64": 1,
+   "77": 1,
+   "108": 1
+  }
+ },
+ "per_date": [
+  {
+   "date": "2023-03-01",
+   "best_match": [
+    {
+     "variable": "temperature_2m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "wind_speed_10m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "relative_humidity_2m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "precipitation",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    }
+   ],
+   "gfs_seamless": [
+    {
+     "variable": "temperature_2m",
+     "rows": 744,
+     "identical": 1,
+     "mean_abs_diff": 4.035887096774193,
+     "mean_diff": 4.02755376344086,
+     "identical_fraction": 0.0013440860215053765
+    },
+    {
+     "variable": "wind_speed_10m",
+     "rows": 744,
+     "identical": 12,
+     "mean_abs_diff": 3.375,
+     "mean_diff": -0.621505376344086,
+     "identical_fraction": 0.016129032258064516
+    },
+    {
+     "variable": "relative_humidity_2m",
+     "rows": 744,
+     "identical": 0,
+     "mean_abs_diff": 29.254032258064516,
+     "mean_diff": -29.184139784946236,
+     "identical_fraction": 0.0
+    },
+    {
+     "variable": "precipitation",
+     "rows": 744,
+     "identical": 649,
+     "mean_abs_diff": 0.19381720430107524,
+     "mean_diff": 0.04569892473118278,
+     "identical_fraction": 0.8723118279569892
+    }
+   ]
+  },
+  {
+   "date": "2024-01-01",
+   "best_match": [
+    {
+     "variable": "temperature_2m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "wind_speed_10m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "relative_humidity_2m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "precipitation",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    }
+   ],
+   "gfs_seamless": [
+    {
+     "variable": "temperature_2m",
+     "rows": 744,
+     "identical": 0,
+     "mean_abs_diff": 4.601478494623656,
+     "mean_diff": 4.588037634408602,
+     "identical_fraction": 0.0
+    },
+    {
+     "variable": "wind_speed_10m",
+     "rows": 744,
+     "identical": 9,
+     "mean_abs_diff": 2.241263440860215,
+     "mean_diff": -1.4251344086021505,
+     "identical_fraction": 0.012096774193548387
+    },
+    {
+     "variable": "relative_humidity_2m",
+     "rows": 744,
+     "identical": 0,
+     "mean_abs_diff": 53.66935483870968,
+     "mean_diff": -53.66935483870968,
+     "identical_fraction": 0.0
+    },
+    {
+     "variable": "precipitation",
+     "rows": 744,
+     "identical": 729,
+     "mean_abs_diff": 0.019220430107526883,
+     "mean_diff": -0.011693548387096776,
+     "identical_fraction": 0.9798387096774194
+    }
+   ]
+  },
+  {
+   "date": "2025-07-01",
+   "best_match": [
+    {
+     "variable": "temperature_2m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "wind_speed_10m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "relative_humidity_2m",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    },
+    {
+     "variable": "precipitation",
+     "rows": 744,
+     "identical": 744,
+     "mean_abs_diff": 0.0,
+     "mean_diff": 0.0,
+     "identical_fraction": 1.0
+    }
+   ],
+   "gfs_seamless": [
+    {
+     "variable": "temperature_2m",
+     "rows": 744,
+     "identical": 7,
+     "mean_abs_diff": 3.1524193548387096,
+     "mean_diff": 3.011559139784947,
+     "identical_fraction": 0.009408602150537635
+    },
+    {
+     "variable": "wind_speed_10m",
+     "rows": 744,
+     "identical": 3,
+     "mean_abs_diff": 5.790188172043011,
+     "mean_diff": 5.519758064516129,
+     "identical_fraction": 0.004032258064516129
+    },
+    {
+     "variable": "relative_humidity_2m",
+     "rows": 744,
+     "identical": 1,
+     "mean_abs_diff": 22.658602150537636,
+     "mean_diff": -22.24462365591398,
+     "identical_fraction": 0.0013440860215053765
+    },
+    {
+     "variable": "precipitation",
+     "rows": 744,
+     "identical": 465,
+     "mean_abs_diff": 0.38897849462365586,
+     "mean_diff": 0.0403225806451613,
+     "identical_fraction": 0.625
+    }
+   ]
+  }
+ ]
+}

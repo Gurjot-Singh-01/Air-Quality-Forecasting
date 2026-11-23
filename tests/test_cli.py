@@ -47,13 +47,26 @@ def test_missing_config_file_is_an_input_error(run_cli, tmp_path):
 
 
 def test_planned_command_says_which_phase_it_lands_in(run_cli):
-    result = run_cli("collect-air")
+    result = run_cli("clean")
     assert result.returncode == 3
-    assert "P2" in result.stdout
+    assert "P3" in result.stdout
+
+
+def test_collect_air_is_implemented_not_a_stub(run_cli):
+    """P2: the collectors are real commands now, so they must not exit 3."""
+    result = run_cli("collect-air", "--help")
+    assert result.returncode == 0
+    assert "--delay" in result.stdout
 
 
 def test_collect_openaq_is_reachable_from_the_cli(run_cli):
     """D7: the module existed but no command could invoke it."""
-    result = run_cli("collect-openaq")
-    assert result.returncode == 3, result.stderr
-    assert "P2" in result.stdout
+    result = run_cli("collect-openaq", "--help")
+    assert result.returncode == 0, result.stderr
+    assert "cross-check" in result.stdout or "OpenAQ" in result.stdout
+
+
+def test_audit_command_offers_each_audit(run_cli):
+    result = run_cli("audit", "--help")
+    assert result.returncode == 0
+    assert "stability" in result.stdout and "weather" in result.stdout

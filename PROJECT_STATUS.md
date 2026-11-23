@@ -2,17 +2,17 @@
 
 ## Where we are (always current)
 
-- **Status:** Gate 0 **APPROVED with conditions** (2026-11-21) — P1 complete, review defects D1–D8 fixed 2026-11-22, awaiting the owner's commit
-- **Current phase / gate:** P1 fix round done — next is P2 (data acquisition + audits) → **Gate 1**
-- **Last completed task:** P1 fix round (2026-11-22) — the eight P1 review defects closed; **55** offline tests pass, `ruff` clean, `.env` key now actually used
-- **Next action:** Owner commits P1 (scaffold + fix round) and sends the P2 prompt. P2 collects air + weather data and runs the coverage and weather-provenance audits → Gate 1.
+- **Status:** Gate 0 **APPROVED with conditions** (2026-11-21); P1 complete (D1–D9 closed, committed by the owner); **P2 complete 2026-11-23 — data collected and audited, awaiting the Gate 1 verdict**
+- **Current phase / gate:** P2 done → **Gate 1** (approve the data source and station). P3 has not started.
+- **Last completed task:** P2 (2026-11-23) — **1,181 guarded requests, 662 monthly Parquet files, 436,691 air rows, 2.4 MB of weather**, four committed audit reports; **92** offline tests pass, `ruff` clean
+- **Next action:** Supervisor reviews `docs/progress/P2_progress.md` → Gate 1. Two decisions are owed: the frozen test window's empty Jan–Mar 2025, and the W0–W3 reporting plan in `reports/audit/weather_tier_plan.md`.
 - **Blockers / things only the owner can provide:**
   1. ~~An XKDR API key~~ — **resolved 2026-11-21, wired up 2026-11-22:** the key is **configured** in `.env` as `XKDR_API_KEY`, and `config.load_env_file()` now loads that file at import time (`override=False`), so `io.api_key()` uses it. The implementer never reads, prints or copies the value; the evidence is `api_key()` reporting `USING DEMO KEY? False` without exposing it. The demo key stays a fallback only (10,000 rows/query, no non-2024 bulk Parquet).
   2. ~~Approval of the plan~~ — **given 2026-11-21** at Gate 0, with corrections A1–A8 now applied.
   3. ~~Approval of the station~~ — **given 2026-11-21:** Delhi Shadipur (`site_113`) accepted, with `site_115`/`site_114` as same-city backups and Lucknow/Kanpur for cross-city robustness.
   4. ~~An OpenAQ key~~ — **resolved 2026-11-21:** the owner supplied one (`OPENAQ_API_KEY`), used only for independent cross-validation of a sample of readings.
-  - Remaining owner action: **run the P1 commit** (the assistant is not permitted to run Git in this phase).
-- **Last updated:** 2026-11-22
+  - Remaining owner action: **run the P2 commit** (the assistant is not permitted to run Git in this phase).
+- **Last updated:** 2026-11-23
 
 ---
 
@@ -194,6 +194,13 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-21 | `tzdata` added as a dependency | rely on pandas' bundled timezone handling | `zoneinfo` on Windows ships no IANA database; `tzdata` makes `ZoneInfo("Asia/Kolkata")` work on the owner's machine and in CI without a system package |
 | 2026-11-22 | **`.env` is loaded by `config.py` at import** (`load_dotenv(..., override=False)`), and `io.api_key()` reads the env-var name and demo key from `config.yaml` | load `.env` in every entry point; keep the key literal in `io.py` | python-dotenv was already a dependency but nothing called it, so the owner's key was silently ignored (P1 defect D1). One import-time load in the module that owns `PROJECT_ROOT` fixes it for the CLI, the app and the tests at once. `override=False` keeps shell/CI variables authoritative. The config keys are no longer dead code (D4) |
 | 2026-11-21 | P1 tree deviations: `data/raw|interim|processed/README.md` instead of only `.gitkeep`; `reports/figures/` and `docs/architecture/` hold `.gitkeep`; package is `src/airquality/` with `python -m airquality` | follow the tree literally | The layer READMEs explain why each layer is git-ignored, which a bare `.gitkeep` cannot; nothing else changed |
+| 2026-11-23 | **PM2.5 at `site_113` starts 2015-03-23, not 2009; `splits.train_start` corrected 2009-01-01 → 2015-01-01** | keep 2009 (the metadata `first_seen`); switch station | Measured: every monthly API request for 2009-01→2015-02 returned zero rows, and the 2009/2013 bulk files contain **only** gases (NO, NO2, SO2, O3, benzene, toluene, xylenes) for this station — no PM2.5, no PM10. The P0 table quoted the station's overall span as the PM2.5 span. A training window starting in 2009 would put walk-forward folds in years with no target. Evidence: `reports/audit/air_coverage.md`, `station_stability.md` §1b |
+| 2026-11-23 | **W2 is not deployable beyond h = 5 h.** The ablation will use W0/W1 (full record) + W2-deployable (h ≤ 5) + W2-diagnostic and W3 as clearly-labelled look-ahead/oracle | drop W2 entirely; use `best_match`; use `previous-runs` with `lead_time` | Measured in-repo (`reports/audit/weather_tiers.md`): `best_match` is 8,928/8,928 identical to reanalysis; `gfs_seamless` differs on 99.5% of non-precipitation hour-values; `lead_time` 0/6/12/24/48/72 gives identical series; the stitched series reproduces only the first 0-5 h of each 6-hourly run (128 of 133 unique matches). Plan: `reports/audit/weather_tier_plan.md`, awaiting sign-off |
+| 2026-11-23 | **Collectors chunk one station × one parameter × one month per request, and assert `len(frame) == x-row-count`** | chunk by year; allow multi-station queries | 1,181 requests produced 0 truncations and 0 mismatches. A multi-station query was verified to return HTTP 200 with zero rows, and a station-month of two parameters would exceed the 10,000-row cap |
+| 2026-11-23 | **Vonter and OpenAQ are matched by station NAME, never by id** | join on `station_id` | The id spaces differ: Vonter's `site_115` is "Shadipur Delhi CPCB" while XKDR's `site_115` is NSIT Dwarka. An id join compared two different stations and reported the primary as absent from Vonter |
+| 2026-11-23 | **OpenAQ client paginates (1,000 rows/page), averages both sides to the UTC hour, and reads each sensor's coverage window from `/v3/sensors/{id}`** | pair rows directly; hardcode a window | OpenAQ reports every 15 minutes, so direct pairing duplicates rows and a single page silently truncates; sample-day probing produced a false "no overlap" because Shadipur's sensors cover 2017-2018, 2018-2022 and 2025-2026 only. Result: 28,446 paired hours, Spearman 0.9811 |
+| 2026-11-23 | **`site_272` replaces `site_297`** as the Lucknow cross-city station; `data.openaq` paths corrected (they repeated `/v3` after a base_url that already ends in `/v3`, so every request 404'd) | keep `site_297`; leave the paths | The P2 brief selects the denser 2024 record (362 usable days / 89 winter days vs 353 / 82) and the coverage audit decides if that holds. The path bug was provable: `/v3/v3/sensors/…` returned 404 |
+| 2026-11-23 | **NOAA GFS archive rejected** as the lead-time-correct fallback | download and decode it | GRIB2 per cycle (`gfs.tCCz.pgrb2.0p25.fFFF`, 4 cycles/day), NCEP's own filing records **~82.5 GB/day** for the 0.25° stream, and NCEI's online 0.25° forecast archive is only "approximately two years" while the 0.5° history is tape-order. Past the ~2 GB / no-new-GRIB-reader kill criteria. Recorded in `weather_tier_plan.md` |
 
 ## Experiment log
 
@@ -210,6 +217,16 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-21 | Does the demo key really stop at 2024? | demo key, `site_113` PM2.5 by year | HTTP status, rows | 2023 → 8,215 rows; 2024 → 8,501; 2025 → 3,513 — all 200. Non-2024 **bulk file** → 403 `{"error":"demo_key"}` | The row cap, not the year, is the demo key's real limit. Corrected A1 |
 | 2026-11-21 | Why did a valid key still return 403? | `GET /v1/stations` with and without `User-Agent` | status | Without `User-Agent`: 403 `error code: 1010` (Cloudflare). With it: 200, 558 stations, `truncated: false` | `io.py` must always send a `User-Agent`; this is now a code-level guarantee, not a habit |
 | 2026-11-21 | Are the station coordinates trustworthy? | `/v1/stations`, 8 shortlisted ids | lat/lon | All within their cities (e.g. `site_113` 28.6515, 77.1473) | Yes; used verbatim in `configs/config.yaml` |
+| 2026-11-23 | Does the collection work end to end with the personal key? | `python -m airquality collect-air --delay 0.4` | files, rows, guard trips | **1,181 requests → 662 files, 436,691 rows, 6.3 MB; 519 months recorded empty; 0 truncations, 0 row-count mismatches** | Yes. `x-tier: full` on every response, so the personal key was in use |
+| 2026-11-23 | When does PM2.5 actually start at each station? | collected record + January bulk files (2009, 2013, 2017, 2021, 2025) | first PM2.5 hour | site_113 2015-03-23, site_115 2015-03-23, site_272 2015-03-28, site_276 2015-05-12, **site_114 2011-06-06**; the 2009 and 2013 files carry gases only | The P0 spans were station-lifetime, not PM2.5 spans. `train_start` corrected |
+| 2026-11-23 | How usable is the frozen test window (2024-09 → 2025-08)? | site_113 PM2.5, hourly | rows, coverage, usable days | **6,303 of 8,760 hours (71.9%), 264 days with ≥18 h**; Jan-Mar 2025 empty at all five stations, and the 2025-01 bulk export holds 3,507 rows for all 558 stations | A source-wide hole, not a station problem. **Open Gate 1 decision** |
+| 2026-11-23 | Is the default weather model really the reanalysis? | `best_match` vs `archive-api`, 2023-03 / 2024-01 / 2025-07 | identical hour-values | **8,928 of 8,928 identical (100%)**, all four variables | Confirmed in-repo, three separate months |
+| 2026-11-23 | Is the explicit model different? | `models=gfs_seamless` vs reanalysis, same windows | identical, mean abs diff | **33 of 6,696 identical excluding precipitation (0.5%)**; \|ΔT\| 3.2-4.6 °C, \|ΔRH\| 23-54 points, \|ΔWS\| 2.2-5.8 km/h | Yes — the only candidate worth testing further |
+| 2026-11-23 | Does `lead_time` select a run? | `previous-runs-api`, leads 0/6/12/24/48/72 over 2025-06-01→11 | identical values | **identical across every lead time AND identical to `historical-forecast`** | No. It is not a lead |
+| 2026-11-23 | What is the effective lead of the stitched series? | 25 `single-runs-api` runs (T-72h…T+72h, 6-hourly) vs stitched `gfs_seamless`, T = 2026-05-01Z | lead distribution | leads 0,1,2,3,4,5 → 20,22,20,23,22,21 hours; **128 of 133 unique matches (96.2%)**; 12 hours matched no run; isolated coincidental matches at 16/37/64/77/108 h | **The stitched series uses the first 0-5 h of each 6-hourly run.** W2 is available only for horizons 1-5 |
+| 2026-11-23 | Do the two independent pipelines agree with XKDR? | Vonter hourly AQI, name-matched, 2017-2023; OpenAQ, 3 sensors, 2017-2026 | paired hours, Spearman, median abs diff | Vonter: **54,649 pairs, ρ = 0.8552**; OpenAQ: **28,446 pairs, ρ = 0.9811, median abs diff 1.47 µg/m³, mean −0.81** | Both agree. The OpenAQ statistic is the strongest external validation the project has |
+| 2026-11-23 | FAILED: OpenAQ request paths | `GET https://api.openaq.org/v3/v3/sensors/…` | HTTP status | **404** — `base_url` already ends in `/v3` and the config path repeated it | Fixed in `configs/config.yaml`, not by patching around it in code |
+| 2026-11-23 | Is the NOAA GFS archive a practical W2 source? | NCEP/NCEI product documentation (no download attempted) | format, volume, coverage | GRIB2 per cycle; **~82.5 GB/day** at 0.25°; NCEI online 0.25° forecasts ≈ 2 years, 0.5° history tape-order | Dropped: needs a GRIB reader and three orders of magnitude more data than the budget |
 
 ## Execution log
 
@@ -233,6 +250,13 @@ The master prompt's tree, with four deliberate simplifications:
 | 2026-11-22 | `python -c "from airquality.io import api_key; …"` (D1 proof) | `USING DEMO KEY? False`, `KEY LENGTH: 47` — the `.env` key is now the key in use; the value was never printed |
 | 2026-11-22 | `python -m pytest -q` (after the P1 fix round) | **55 passed** in 3.69 s — 45 before, 10 new tests |
 | 2026-11-22 | `ruff check .` and `ruff check --target-version py315` | `All checks passed!` for both — py315 is a valid target for ruff 0.17.6 |
+| 2026-11-23 | `python -m airquality collect-weather --delay 0.5` | 17 reanalysis years (146,088 rows) + 3 forecast years (23,376 rows), 20 requests, every variable non-null |
+| 2026-11-23 | `python -m airquality collect-air --delay 0.4` | **662 files written, 519 empty months recorded, 436,691 rows, 1,181 requests**, no guard fired (≈23 min) |
+| 2026-11-23 | `python -m airquality audit --only weather` | `reports/audit/weather_tiers.md` + `.json` + `_leads.csv`; 25 single runs + 3 comparison months |
+| 2026-11-23 | `python -m airquality audit --only stability` | `reports/audit/station_stability.md`; downloaded 5 January bulk files (38 KB-3.8 MB), read with DuckDB |
+| 2026-11-23 | `python -m airquality audit --only air` | `air_coverage.md` + 34-row `air_coverage.csv`; per-year table for all six series, station comparison regenerated from `/v1/stations` |
+| 2026-11-23 | `python -m airquality collect-openaq` | `reports/audit/cross_checks.md`; Vonter 54,649 pairs ρ=0.8552, OpenAQ 28,446 pairs ρ=0.9811 |
+| 2026-11-23 | `python -m pytest -q` / `ruff check .` (after P2) | **92 passed in ~12 s** (55 → 92, +37 tests); `All checks passed!` |
 
 ---
 
@@ -240,7 +264,7 @@ The master prompt's tree, with four deliberate simplifications:
 
 - [x] **P0** Research and plan — 2026-11-20 (this file)
 - [x] P1 Scaffold and environment — 2026-11-21 (config, I/O guards, CLI, 45 offline tests, ruff clean, CI workflow)
-- [ ] P2 Data acquisition, audit, station selection → **Gate 1**
+- [x] P2 Data acquisition, audit, station selection → **Gate 1** — 2026-11-23 (data, four audit reports, 92 tests; verdict pending)
 - [ ] P3 Cleaning and EDA
 - [ ] P4 Validation framework and baselines (vertical slice)
 - [ ] P5 Features and model benchmark
@@ -258,14 +282,17 @@ The master prompt's tree, with four deliberate simplifications:
 |---|---|---|---|---|
 | 1 | **Data is ~14 months stale** (Delhi `last_seen` 2025-09-01) | The app cannot show a genuinely current forecast; a reviewer may mistake it for live | Label everything as a demonstration; show the last-observed timestamp and a stale banner; document the CPCB manual route for fresher data | If neither archive can supply a full winter in the last 3 years, move the evaluation window back and say so |
 | 2 | **Sensor gaps and unit/QA inconsistencies** in CPCB data (the Princeton paper reports ~46% missing PM2.5 across the national network 2015–2019) | Weakens training; naive imputation would fabricate signal | Flag, do not delete; explicit hourly index; max-gap rule from the audit; missingness indicators; models that handle NaN natively | If the chosen station falls below 80% hourly coverage in any year used for training, switch station |
-| 3 | **W2 availability mismatch** (genuine archived forecasts only from 2023 with an explicit model, vs pollution from 2009) | W2 models train on 2023+ only, so the W2-vs-W0 comparison is on a shorter window | Report W0–W3 on the **common period** (2023-01 → 2025-08); state the period and the effective lead explicitly | If the 2023+ overlap is under 2 years after reserving the test set, restrict the ablation to W0/W1 and say so |
+| 3 | **W2 is not deployable.** Measured in P2 (2026-11-23): the free archived-forecast series has an effective lead of **0-5 h** only (`reports/audit/weather_tiers.md`), and it exists only from 2023-01 | W2 models train on 2023+ only; features beyond h = 5 would be look-ahead | **Measured answer:** report W0/W1 on the full record, then a 2023-01 → 2025-08 comparison of W0 vs W1 vs **W2-deployable (h ≤ 5)** vs W3 oracle; run the all-horizon W2 only as a labelled diagnostic. Plan in `reports/audit/weather_tier_plan.md`, awaiting sign-off | If the supervisor prefers, drop W2 entirely and report the measured non-availability as the finding |
 | 4 | **ODbL contamination** if Vonter-derived data is committed | Licence infection of public artifacts | All committed artifacts derive from CC BY 4.0 XKDR; anything Vonter-derived stays git-ignored | Any artifact of unclear provenance is excluded from the repo |
 | 5 | **Workstation limits** (8 GB RAM, no GPU, 500 MB+ per-year files) | Memory blowups; slow iteration | Parquet column pruning, downcast dtypes, DuckDB pushdown, fetch in month-sized chunks; benchmark on horizons 1/3/6/12/24 before running all 24 | If a benchmark fold needs >4 GB, reduce the feature matrix before reducing model quality |
 | 6 | **Archify installation** (Node v24.21.0 present; v3.2.0 confirmed, Apache-2.0) | P8 blocker if it fails | Confirmed: repo Apache-2.0, latest release **v3.2.0 (2026-10-19)**, `llms.txt` installed via `npx skills add`, `ARCHIFY_UPDATE_CHECK_DISABLED=1` | If it cannot run, hand-author SVG/HTML diagrams with identical content and log it |
 | 7 | **Small model differences** making "why this model" arbitrary | Weak interview answer | Moving-block bootstrap on validation errors; if differences are not significant, say so | — |
 | 8 | Test-set leakage by habit (re-running after tuning) | Invalidates the whole evaluation | Frozen split file + checksum; P7 run once; no tuning after | — |
 | 9 | **XKDR publishes data "as received"** — preliminary, not validated by XKDR, no warranty | A reader could treat forecasts or "exceedance" counts as regulatory or health advice | Carry XKDR's verbatim no-warranty sentence in the README, the model card and the app's data-and-limits page; state that readings are preliminary and that the app is a demonstration | Any wording that implies regulatory or health authority is removed before Gate 3 |
-| 10 | **Silent partial data** — a truncated 200 response or an empty multi-station query looks like success | Corrupted training set discovered weeks later | `io.assert_not_truncated` + `io.assert_rows` raise on both; collectors query one station at a time | Any collector that cannot prove completeness aborts the run rather than writing a partial file |
+| 10 | **Silent partial data** — a truncated 200 response or an empty multi-station query looks like success | Corrupted training set discovered weeks later | `io.assert_not_truncated` + `io.assert_rows` + a row-count equality check against `x-row-count`; collectors query one station, one parameter, one month at a time | Any collector that cannot prove completeness aborts the run rather than writing a partial file |
+| 11 | **The frozen test window is only 72% covered.** 2024-09 → 2025-08 has 6,303 of 8,760 hours at `site_113` (264 usable days) because Jan-Mar 2025 is empty at **every** station | Test metrics would average over 9 months and a 3-month hole, silently | Report the window's coverage with every metric and the missing months named; **open Gate 1 decision**: keep the window, or move it to 2023-09 → 2024-08 (complete 12 months, still contains a winter) | If the supervisor keeps the window, no metric may be reported without its coverage |
+| 12 | **PM2.5 begins 2015, not 2009**, at four of five stations (site_114 excepted) | A 2009 `train_start` would place walk-forward folds in empty years; the usable record is ~10.5 years, not 16.7 | Corrected `train_start` to 2015-01-01 with the bulk-file evidence; state the effective record length in the README and model card | If a model needs more history than 2015-2025 offers, add site_114 (2011+) as a robustness check rather than lengthening the primary record |
+| 13 | **Instrument ceiling at 999.99 µg/m³** and long gaps at the backups (site_114: 4,010 h; site_272: 2,483 h) | A ceiling is a censored value, not a measurement; a backup with a 5-month hole may not be a backup | Flag ceilings and gaps in P3 rather than deleting or capping them; report per-year to identify affected periods | If a backup's usable coverage falls below the primary's by more than 10 points, say so at Gate 2 |
 
 ---
 
@@ -338,9 +365,55 @@ Known gaps, honestly: `pip install -e .` warns that `project.license` as a table
 (fixed by using the SPDX string); the CI workflow has never run, because there is no remote
 until P9, so Python 3.15 availability on the runner is UNVERIFIED.
 
+## P2 execution note (2026-11-23)
+
+**Delivered.** Real collectors (`collect_air.py`, `collect_weather.py`, `collect_openaq.py`),
+three audit modules (`audit_air.py`, `audit_stability.py`, `audit_weather_tiers.py`), four
+committed reports under `reports/audit/`, the W0-W3 plan, 37 new offline tests, and a CLI where
+`collect-air`, `collect-weather`, `collect-openaq` and `audit` actually run.
+
+**Collected.** 1,181 guarded requests → 662 monthly Parquet files, 436,691 air rows (6.3 MB),
+17 reanalysis years (146,088 rows) and 3 archived-forecast years (23,376 rows). 519 empty
+months are recorded as facts with a reason. No truncation, no row-count mismatch.
+
+| Series | Files | Rows | Span (naive IST) | Coverage | Size |
+|---|---|---|---|---|---|
+| site_113 PM2.5 | 124 | 81,965 | 2015-03-23 → 2025-09-01 | 85.0% | 1.22 MB |
+| site_113 PM10 | 60 | 40,852 | 2020-07-08 → 2025-09-01 | 77.7% | 0.61 MB |
+| site_114 PM2.5 | 156 | 98,299 | 2011-06-06 → 2025-09-01 | 74.8% | 1.48 MB |
+| site_115 PM2.5 | 116 | 76,745 | 2015-03-23 → 2025-09-01 | 79.6% | 1.14 MB |
+| site_272 PM2.5 | 85 | 54,927 | 2015-03-28 → 2025-09-01 | 78.3% | 0.81 MB |
+| site_276 PM2.5 | 121 | 83,903 | 2015-05-12 → 2025-08-29 | 87.0% | 1.05 MB |
+
+**Real output, this session:**
+
+```
+$ python -m airquality collect-air --delay 0.4
+collected 662 new files, 0 existing, 519 empty months, 436691 rows total, 1181 requests
+
+$ python -m pytest -q
+92 passed
+
+$ ruff check .
+All checks passed!
+```
+
+**Three findings worth more than the row counts.** (1) PM2.5 starts in 2015, not 2009 — the
+P0 span was the station's lifetime, not the pollutant's. (2) The free archived-forecast series
+has a measured effective lead of 0-5 h, so half the planned weather ablation is not deployable;
+`weather_tier_plan.md` proposes how to report that honestly. (3) Vonter and OpenAQ assign
+different station ids than XKDR, so name matching is mandatory — an id join compared the wrong
+station and reported the primary as absent.
+
+**Not proven.** No cleaning, no features, no splits, no model. CI still has not run. The W2
+measurement rests on one anchor date; the mechanism is structural but a second anchor would
+strengthen it.
+
 ## Gate summaries
 
 - **Gate 0 — 2026-11-21:** plan approved with conditions (corrections A1–A8 applied). Owner
   supplied the XKDR and OpenAQ keys, accepted `site_113`, and approved small CC BY 4.0 derived
   samples in the repository.
-- **Gate 1:** pending P2.
+- **Gate 1 — 2026-11-23:** data collected and audited; **awaiting the supervisor's verdict**.
+  Source and station recommendation unchanged (`site_113`, XKDR PM2.5, 2015-03 → 2025-09). Two
+decisions are owed: the test window's empty Q1 2025, and the W0-W3 reporting plan.

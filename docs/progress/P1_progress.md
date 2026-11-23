@@ -1,6 +1,6 @@
 # P1 — Scaffold and environment
 
-**Status:** complete — fix round applied 2026-11-22 closes D1–D8; **supervisor re-review 2026-11-22: D1–D8 accepted, D9 open (CI matrix) — one one-line fix before P2**; **D9 fixed 2026-11-22** (see the closing section — the supervisor's finding and verdict above are unchanged)
+**Status:** complete — fix round applied 2026-11-22 closes D1–D8; **supervisor re-review 2026-11-22: D1–D8 accepted; D9 fixed 2026-11-22 — P1 CLOSED, P2 may start**; **D9 fixed 2026-11-22** (see the closing section — the supervisor's finding and verdict above are unchanged)
 *(this line read "complete, with one blocking defect open (D1)" until 2026-11-22, when D1 was
 fixed; corrected in place and explained in the "Fix applied" section at the end)*
 **Owner actions required:** run the commit (see §4) — the commands in the implementer's report

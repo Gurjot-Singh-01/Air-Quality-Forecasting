@@ -1,8 +1,7 @@
 """Command-line entry point: ``python -m airquality <command>``.
 
-P1 ships ``config`` and ``validate``. The data and modelling commands are
-registered now so the interface is stable, but they exit with a clear message
-until their phase lands.
+P2 makes the collectors and the audits real. The modelling commands stay
+registered as stubs so the interface is stable before their phase lands.
 """
 
 from __future__ import annotations
@@ -22,10 +21,6 @@ from airquality.config import (
 
 #: Commands that are part of the interface but not implemented yet.
 PLANNED_COMMANDS = {
-    "collect-air": "P2",
-    "collect-weather": "P2",
-    "collect-openaq": "P2",
-    "audit": "P2",
     "clean": "P3",
     "build-features": "P4",
     "forecast": "P4",
@@ -59,6 +54,33 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("config", help="print the resolved configuration")
     subparsers.add_parser("validate", help="check the configuration for internal consistency")
+
+    for name in ("collect-air", "collect-weather"):
+        collector = subparsers.add_parser(name, help="download one series into the raw layer")
+        collector.add_argument(
+            "--delay", type=float, default=None, help="seconds between requests (politeness)"
+        )
+        collector.add_argument("--quiet", action="store_true", help="log warnings only")
+
+    subparsers.add_parser(
+        "collect-openaq",
+        help="cross-check XKDR against OpenAQ and Vonter",
+        description="Write reports/audit/cross_checks.md: aggregate agreement with the OpenAQ "
+        "and Vonter archives. No third-party rows are redistributed.",
+    )
+
+    audit = subparsers.add_parser("audit", help="regenerate the reports in reports/audit/")
+    audit.add_argument(
+        "--only",
+        choices=["air", "stability", "weather", "cross"],
+        default=None,
+        help="run one audit instead of all four",
+    )
+    audit.add_argument(
+        "--no-download",
+        action="store_true",
+        help="stability audit: use cached bulk files instead of downloading",
+    )
 
     for name, phase in PLANNED_COMMANDS.items():
         subparsers.add_parser(name, help=f"planned for {phase}")
@@ -101,8 +123,68 @@ def main(argv: list[str] | None = None) -> int:
         )
         return EXIT_NOT_IMPLEMENTED
 
+    if args.command in {"collect-air", "collect-weather", "collect-openaq", "audit"}:
+        return _run_p2_command(args, config)
+
     parser.print_help()
     return EXIT_BAD_INPUT
+
+
+def _run_p2_command(args: argparse.Namespace, config: Config) -> int:
+    """Dispatch the P2 data and audit commands, keeping the imports lazy."""
+    import logging
+
+    if args.command == "collect-air":
+        from airquality import collect_air
+
+        logging.basicConfig(
+            level=logging.WARNING if args.quiet else logging.INFO,
+            format="%(asctime)s %(levelname)s %(message)s",
+        )
+        manifest = collect_air.collect(config, delay=args.delay, progress=not args.quiet)
+        print(
+            f"collect-air: {manifest.get('files_written', 0)} new files, "
+            f"{manifest.get('total_rows', 0)} rows, "
+            f"{manifest.get('requests_made', 0)} requests this run"
+        )
+        return EXIT_OK
+
+    if args.command == "collect-weather":
+        from airquality import collect_weather
+
+        logging.basicConfig(level=logging.WARNING if args.quiet else logging.INFO,
+                            format="%(asctime)s %(levelname)s %(message)s")
+        manifests = collect_weather.collect(config, delay=args.delay, progress=not args.quiet)
+        for series, manifest in manifests.items():
+            print(
+                f"collect-weather/{series}: {len(manifest['files'])} files, "
+                f"{manifest.get('total_rows', 0)} rows, "
+                f"{manifest.get('requests_made', 0)} requests this run"
+            )
+        return EXIT_OK
+
+    if args.command == "collect-openaq":
+        from airquality import collect_openaq
+
+        print(f"wrote {collect_openaq.run(config)}")
+        return EXIT_OK
+
+    from airquality import audit_air, audit_stability, audit_weather_tiers
+
+    written: list[str] = []
+    if args.only in (None, "air"):
+        written.append(str(audit_air.run(config)))
+    if args.only in (None, "stability"):
+        written.append(str(audit_stability.run(config, download=not args.no_download)))
+    if args.only in (None, "weather"):
+        written.append(str(audit_weather_tiers.run(config)))
+    if args.only in (None, "cross"):
+        from airquality import collect_openaq
+
+        written.append(str(collect_openaq.run(config)))
+    for path in written:
+        print(f"wrote {path}")
+    return EXIT_OK
 
 
 if __name__ == "__main__":
