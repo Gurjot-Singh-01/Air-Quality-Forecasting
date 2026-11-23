@@ -67,9 +67,19 @@ def test_test_window_does_not_overlap_training(config):
 
 
 def test_test_window_is_the_corrected_twelve_months(config):
-    # Corrected 2026-11-21: site_113 has no data for Jan-Mar 2025.
-    assert str(config.splits.test_start) == "2024-09-01"
-    assert str(config.splits.test_end) == "2025-08-31"
+    # Corrected 2026-11-23 (owner's Gate 1 decision): the previous window,
+    # 2024-09-01..2025-08-31, is only 72% covered because Jan-Mar 2025 is empty at
+    # every station, so it contains no Delhi winter peak. It is excluded from
+    # evaluation; the test window moved back one year.
+    assert str(config.splits.test_start) == "2023-09-01"
+    assert str(config.splits.test_end) == "2024-08-31"
+    assert str(config.splits.train_end) == "2023-08-31"
+
+
+def test_cross_city_stations_are_lalbagh_and_nehru_nagar(config):
+    # Corrected 2026-11-23: site_272 has three entirely empty years (2019-2021).
+    ids = [station.station_id for station in config.station_cross_city]
+    assert ids == ["site_277", "site_276"]
 
 
 def test_purge_gap_covers_max_lag_plus_horizon(config):

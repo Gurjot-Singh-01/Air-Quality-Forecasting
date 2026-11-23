@@ -20,7 +20,10 @@ and a p95 of 320 µg/m³ — so exceedance metrics are informative rather than d
 
 Chronological with a purge gap of max lag plus max horizon (192 hours). Random splits leak
 because adjacent hours are nearly the same observation. The test window is frozen,
-2024-09-01 → 2025-08-31, and is evaluated once.
+2023-09-01 → 2024-08-31, and is evaluated once. It is not the most recent twelve months:
+January–March 2025 are empty at every station in the public archive, so the newer window
+would have had no winter — no Delhi pollution peak — and would have understated the error.
+The excluded period is documented, not hidden.
 
 ## What leakage are you guarding against?
 

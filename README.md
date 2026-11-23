@@ -24,10 +24,17 @@ honestly. The comparison is run as four explicitly labelled tiers:
 ## What it forecasts
 
 Hourly PM2.5 (µg/m³) at CPCB station **Shadipur, Delhi** (`site_113`) for horizons 1–24 h,
-trained on 2009-01-01 → 2024-08-31 and evaluated once on a frozen
-**2024-09-01 → 2025-08-31** test window. Validation is chronological with a purge gap, never
-random. The headline exceedance metric is the **24-hour mean above 60 µg/m³**, because that
-is the form the Indian NAAQS standard takes.
+trained on **2015-01-01 → 2023-08-31** (the first PM2.5 reading at this station is
+2015-03-23) and evaluated once on a frozen **2023-09-01 → 2024-08-31** test window.
+Validation is chronological with a purge gap, never random. The headline exceedance metric is
+the **24-hour mean above 60 µg/m³**, because that is the form the Indian NAAQS standard takes.
+
+**The most recent twelve months are excluded from evaluation, deliberately.** January, February
+and March 2025 return zero rows for every parameter at every station in the public CPCB archive
+as re-published by XKDR, so the window 2024-09-01 → 2025-08-31 is only 72% covered and contains
+no January or February at all — no Delhi winter peak. Evaluating on the hours that happen to be
+present would understate the error, which is worse than a smaller test set. That period is
+stated, not silently dropped. See `reports/audit/air_coverage.md`.
 
 ## Data and licences
 

@@ -25,8 +25,17 @@ All notable changes to this project are recorded here. The format follows
 - `LICENSE` (MIT for the code only) and this changelog.
 
 ### Changed
-- Final test window corrected to 2024-09-01 → 2025-08-31; the station has no
-  data for January–March 2025.
+- **Final test window moved to 2023-09-01 → 2024-08-31** (training ends
+  2023-08-31). The previous window, 2024-09-01 → 2025-08-31, is only 72% covered
+  because January–March 2025 are empty at every station, which leaves it with no
+  Delhi winter peak; it is now **excluded from evaluation**, and the exclusion is
+  documented rather than the period silently dropped.
+- **Cross-city station swapped:** `site_272` Kendriya Vidyalaya, Lucknow →
+  `site_277` Lalbagh, Lucknow, which has no empty years (`site_272` has three:
+  2019, 2020, 2021) and the highest coverage of the Lucknow candidates.
+- Added a second archived-forecast series, `jma_seamless` (2016-01 → 2025-08,
+  1.0° grid), so the weather-tier comparison can train every tier on a common
+  multi-year period. Its effective lead is 0–11 h, inferred rather than measured.
 - W2 weather tier restricted to an explicit `gfs_seamless` model; the API
   default is byte-identical to the reanalysis and would leak the future.
 - Demo-key restriction restated correctly: all years via `/v1/measurements`,

@@ -74,9 +74,22 @@ licence is clear; the upstream authority's terms are not. We do not script again
 The Historical Forecast API's default `best_match` model returns values **byte-identical to
 the reanalysis** for historical dates, and `previous-runs-api` behaves the same while ignoring
 `lead_time`. Using either as "forecast weather" would be look-ahead leakage dressed up as a
-feature. W2 therefore always names a model explicitly (`gfs_seamless`), uses the window
-2023-01 → 2025-08, and reports the effective lead of the stitched series as a measured
-quantity rather than an assumed one.
+feature. W2 therefore always names a model explicitly, and reports the effective lead of the
+stitched series as a measured or explicitly-labelled inferred quantity rather than an assumed
+one.
+
+Two explicit-model series are collected (added 2026-11-23):
+
+| Series | Window | Resolution | Effective lead |
+|---|---|---|---|
+| `jma_seamless` | 2016-01 → 2025-08 | 1.0° (coarse, ~110 km) | **0–11 h, PARTIALLY VERIFIED** — an inference from a 12-hourly cycle and the measured GFS precedent; no per-run archive exists |
+| `gfs_seamless` | 2023-01 → 2025-08 | 0.25° (sharp) | **0–5 h, VERIFIED** by matching 25 per-run archives |
+
+**Never pass `models=` to `archive-api`.** Adding it makes the archive endpoint return
+forecast-model output instead of reanalysis; a comparison then silently becomes
+forecast-vs-forecast with a mean error of exactly 0.00, which looks like a perfect model and
+is a broken request. `models=` belongs only on `historical-forecast-api` and
+`single-runs-api`, and a test asserts the archive collector never sends it.
 
 The Air Quality API is **model output**. It is never a supervised target; it may appear only
 as a labelled comparison baseline.

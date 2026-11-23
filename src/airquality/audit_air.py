@@ -134,6 +134,36 @@ def non_monotonic_count(timestamps: pd.Series) -> int:
     return int((hours.diff().dropna().dt.total_seconds() < 0).sum())
 
 
+def coverage_by_month(frame: pd.DataFrame, start: date, end: date,
+                      column: str = "collected_at") -> list[dict[str, Any]]:
+    """Rows versus expected hours for each calendar month of ``start..end``.
+
+    A year-level percentage hides the failure that mattered in P2: a window can be
+    97% covered overall and still have three completely empty months. This is the
+    measure that shows the window's shape, so it is reported for the frozen test
+    window by name.
+    """
+    stamps = pd.to_datetime(pd.Series(frame[column]))
+    low = pd.Timestamp(start)
+    high = pd.Timestamp(end) + pd.Timedelta(days=1)
+    inside = stamps[(stamps >= low) & (stamps < high)]
+    records: list[dict[str, Any]] = []
+    for period in pd.period_range(start, end, freq="M"):
+        mask = (inside.dt.year == period.year) & (inside.dt.month == period.month)
+        rows = int(mask.sum())
+        expected = int(period.days_in_month) * 24
+        records.append(
+            {
+                "period": str(period),
+                "month": int(period.month),
+                "rows": rows,
+                "hours_expected": expected,
+                "coverage": round(rows / expected, 4) if expected else 0.0,
+            }
+        )
+    return records
+
+
 def expected_hours_in_year(year: int) -> int:
     """366 x 24 in a leap year, 365 x 24 otherwise."""
     last_day = date(year, 12, 31).toordinal() - date(year, 1, 1).toordinal() + 1
@@ -338,6 +368,60 @@ def coverage_markdown(stats: list[SeriesStats], summary: dict[str, Any],
     return "\n".join(lines)
 
 
+def window_markdown(config: Config, root: Path, *, start: date, end: date,
+                    label: str, note: str = "") -> str:
+    """A named window's coverage, month by month, for the primary station.
+
+    This exists because a year-level table cannot answer the question the frozen
+    test window raises: *which months inside it are empty?* P2 found that the most
+    recent twelve months of the record carry no January-March 2025 at all.
+    """
+    station_id = config.station_primary.station_id
+    parameter = config.target_parameter
+    frame, _ = read_series(root, station_id, parameter)
+    lines = [
+        f"## {label}: `{start}` → `{end}` ({station_id}, {parameter})",
+        "",
+    ]
+    if note:
+        lines += [note, ""]
+    if frame.empty:
+        lines += ["No rows collected for this series.", ""]
+        return "\n".join(lines)
+
+    stamps = pd.to_datetime(frame["collected_at"])
+    low = pd.Timestamp(start)
+    high = pd.Timestamp(end) + pd.Timedelta(days=1)
+    inside = stamps[(stamps >= low) & (stamps < high)]
+    months = coverage_by_month(frame, start, end)
+    rows = sum(entry["rows"] for entry in months)
+    expected = sum(entry["hours_expected"] for entry in months)
+    winter = [entry for entry in months if entry["month"] in WINTER_MONTHS]
+    winter_rows = sum(entry["rows"] for entry in winter)
+    winter_expected = sum(entry["hours_expected"] for entry in winter)
+
+    lines += [
+        "| Month | Rows | Hours expected | Coverage |",
+        "|---|---|---|---|",
+    ]
+    for entry in months:
+        lines.append(
+            f"| {entry['period']} | {entry['rows']:,} | {entry['hours_expected']:,} | "
+            f"{entry['coverage']:.1%} |"
+        )
+    lines += [
+        "",
+        f"**Window total:** {rows:,} of {expected:,} hours ({rows / expected:.1%}); "
+        f"**{days_with_at_least_hours(inside)} days** carry at least "
+        f"{MIN_HOURS_PER_DAY} valid hours.",
+        "",
+        f"**Winter months (Dec/Jan/Feb) in this window:** {winter_rows:,} of "
+        f"{winter_expected:,} hours ({winter_rows / winter_expected:.1%}).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def write_csv(stats: list[SeriesStats], path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     fieldnames = list(SeriesStats.__dataclass_fields__)
@@ -360,6 +444,24 @@ def run(config: Config | None = None, *, output: Path | None = None) -> Path:
     report_dir = Path(output) if output else config.paths.reports / "audit"
     report_dir.mkdir(parents=True, exist_ok=True)
     markdown = coverage_markdown(stats, summary, metadata)
+    markdown += "\n" + window_markdown(
+        config,
+        root,
+        start=config.splits.test_start,
+        end=config.splits.test_end,
+        label="The frozen test window",
+        note=(
+            "This is the window the final model is evaluated on exactly once. It moved "
+            "back one year on 2026-11-23 (owner's Gate 1 decision): the previous window, "
+            "2024-09-01 → 2025-08-31, is **excluded from evaluation** because January, "
+            "February and March 2025 return zero rows for every parameter at every "
+            "station, which left it 71.9% covered and with no January or February at all "
+            "— i.e. no Delhi winter peak. That period exists in the record; it simply "
+            "cannot support an unbiased test set, because evaluating on the observed "
+            "hours understates the error. This is a property of the public CPCB archive "
+            "as re-published by XKDR, not of this pipeline."
+        ),
+    )
     target = report_dir / "air_coverage.md"
     target.write_text(markdown, encoding="utf-8")
     write_csv(stats, report_dir / "air_coverage.csv")

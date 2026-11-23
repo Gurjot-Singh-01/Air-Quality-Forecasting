@@ -19,8 +19,10 @@ row-count mismatches, zero retries exhausted. 519 empty months were recorded as 
 
 **The station.** Delhi Shadipur (`site_113`) remains the right primary station: it is the
 homogeneous one (one name, one source, one coordinate pair across 2009-2025), with **96.8%
-hourly coverage in 2024** and a p95 of 274 µg/m³ against a 60 µg/m³ standard. Its useful
-PM2.5 record is **2015-03-23 → 2025-09-01** (not 2009: the early years carry gases only).
+hourly coverage in 2024**; whole-record median **79.4** and p95 **273.8 µg/m³** against a
+60 µg/m³ standard (2024 alone: median **98.1**, p95 **320.3**). The two figures describe
+different periods and are labelled as such — corrected 2026-11-23, see "Fix applied". Its
+useful PM2.5 record is **2015-03-23 → 2025-09-01** (not 2009: the early years carry gases only).
 
 **The single most consequential finding.** `site_113` reported **no PM2.5 before 2015**, so the
 approved `train_start: 2009-01-01` was a window with no target in it. Corrected to
@@ -37,9 +39,10 @@ proposes how P5/P6 report that — **awaiting the supervisor's sign-off**.
 absolute difference 1.47 µg/m³**. XKDR vs Vonter (AQI, rank-only): **54,649 paired hours,
 Spearman 0.8552**. Both independent pipelines agree with the training data.
 
-**Open risks.** (1) The frozen test window 2024-09 → 2025-08 is **72% covered**: Jan-Mar 2025 is
-empty at **every** station, because those bulk exports are near-empty project-wide (3,507 rows
-for all 558 stations in 2025-01). (2) The backup stations have long outages (site_114: a single
+**Open risks.** (1) The frozen test window moved on 2026-11-23: the old window, 2024-09 →
+2025-08, was **72% covered** because Jan-Mar 2025 is empty at **every** station (3,507 rows for
+all 558 stations in 2025-01), so it is now **excluded from evaluation**; the test window is
+**2023-09-01 → 2024-08-31**. (2) The backup stations have long outages (site_114: a single
 **4,010-hour** gap). (3) PM2.5 values reach 999.99 µg/m³ — an instrument ceiling, to be handled
 in P3, not deleted.
 
@@ -117,6 +120,8 @@ negative values, identical/offset series, lead distribution). No test touches th
 
 1. **`site_272` replaced `site_297`** in `configs/config.yaml` cross-city, as the P2 brief
    specifies (denser 2024 coverage: 362 usable days vs 353). Config and data now agree.
+   *(Superseded the same day: the full-record audit found `site_272` empty in 2019–2021, so
+   `site_277` replaced it — see "Fix applied" below. History kept, not rewritten.)*
 2. **`splits.train_start` changed 2009-01-01 → 2015-01-01.** Not a preference: the coverage
    and stability audits prove there is no PM2.5 before 2015-03-23, and the bulk files show
    only gases in 2009/2013. Leaving 2009 would place walk-forward folds in empty years.
@@ -142,7 +147,7 @@ negative values, identical/offset series, lead distribution). No test touches th
 
 | # | Issue | Severity | Status |
 |---|---|---|---|
-| 1 | **The frozen test window 2024-09 → 2025-08 is 72% covered** (6,303 of 8,760 hours, 264 usable days). Jan-Mar 2025 is empty at **all five stations**, because the 2025-01 bulk export contains 3,507 rows for all 558 stations. This is a source-wide hole, not a station problem. | high, but Gate 1/2 decision | **open — needs a decision.** Options: (a) keep the window and report metrics on the 9 available months with the gap stated; (b) move the test window to 2023-09 → 2024-08, a complete 12 months that still contains a winter; (c) something else. Recommend (b), and do not change it before approval |
+| 1 | **The frozen test window 2024-09 → 2025-08 is 72% covered** (6,303 of 8,760 hours, 264 usable days). Jan-Mar 2025 is empty at **all five stations**, because the 2025-01 bulk export contains 3,507 rows for all 558 stations. This is a source-wide hole, not a station problem. | high, but Gate 1/2 decision | **resolved 2026-11-23** — option (b) was approved by the owner and applied: the window is now **2023-09-01 → 2024-08-31** (96.5% covered, 350 usable days, 98.0% of its winter hours) and 2024-09 → 2025-08 is **excluded from evaluation** with its reason stated. See "Fix applied" |
 | 2 | The P0 station table quoted each station's **overall** span as if it were the PM2.5 span. PM2.5 actually starts 2015 at four of five stations (site_114: 2011-06-06). | medium | fixed in the docs; `train_start` corrected; the P0 table is left in place with this note |
 | 3 | The PM2.5 column saturates at **999.99 µg/m³** (instrument ceiling) in 2016-2017 at site_113. | medium | **open for P3** — flag, do not delete; the coverage audit reports max per year |
 | 4 | Backup stations have long outages: site_114 4,010 h (~167 days), site_272 2,483 h, site_115 1,101 h. | medium | reported in the coverage audit; relevant if a backup replaces the primary |
@@ -175,6 +180,30 @@ And the central question itself is untouched: the data is in place, the answer i
 built yet, and the weather it can honestly use is thinner than the API suggests.*
 
 ---
+
+## Fix applied — Gate 1 corrections (2026-11-23)
+
+**Scope.** The data and audits were accepted as delivered and were **not** redone. Only the two
+owner decisions, their documentation, the second weather series and the labelling defect are
+new. The supervisor's sections below are untouched.
+
+| # | Item | What changed | Evidence |
+|---|---|---|---|
+| 1 | **The final test window moves** | `configs/config.yaml`: `train_end: 2023-08-31`, `test_start: 2023-09-01`, `test_end: 2024-08-31` (`train_start` stays 2015-01-01; the first PM2.5 reading is 2015-03-23) | `python -m airquality config` / `validate` → OK; `tests/test_config.py` pins the three dates |
+| 2 | **The exclusion is documented, not silent** | The period **2024-09-01 → 2025-08-31** is named as excluded, with its reason, in `PROJECT_STATUS.md` (decision log, risk register, Gate 1 line), `docs/model_card.md`, `README.md`, `CHANGELOG.md`, `docs/learning/interview_notes.md`, `docs/learning/01_p0_p1.md` and the coverage audit itself. The reason recorded is that Jan–Mar 2025 are empty at every station, so the window carries no Delhi winter peak and evaluating on the observed hours would understate the error | every document that stated the old window now states the new one |
+| 3 | **Coverage audit reports the new window by month** | `audit_air.coverage_by_month` + `window_markdown`, appended to `air_coverage.md` as "The frozen test window" | **8,480 of 8,784 h (96.5%), 350 days with ≥18 h, winter 2,140 of 2,184 h (98.0%)**; Dec 98.9%, Jan 98.4%, Feb 96.5% — `reports/audit/air_coverage.md` |
+| 4 | **Lucknow station swapped to `site_277`** | Config cross-city `site_272` → `site_277` Lalbagh (26.8458805, 80.9365541, read from `/v1/stations`); `site_277` PM2.5 collected over its full span; `data/raw/xkdr/site_272/` deleted deliberately and its 199 manifest entries pruned | 179 requests → **120 monthly files, 79,752 rows, 82.7% coverage**, 95.2–97.1% in each of 2019–2024, no empty years. Raw layer now **697 files / 461,516 rows** |
+| 5 | **Station comparison regenerated** | `python -m airquality audit --only air` and `--only stability --no-download` | `air_coverage.md`/`.csv` list `site_277` and no `site_272`; `station_stability.md` regenerated (it never named the cross-city stations, so only its collected-span table changed) |
+| 6 | **Labelling defect in the Gate 1 summary** | The sentence now reads "96.8% coverage in 2024; whole-record median 79.4 and p95 273.8 µg/m³ (2024 alone: median 98.1, p95 320.3)" | both periods are labelled; figures from `air_coverage.md` |
+| 7 | **Tier plan sign-off applied** | `reports/audit/weather_tier_plan.md` rewritten: the three answers recorded, two horizon groups with `w2_available` dropped as a feature, the paired comparison specified (W2 model for the lead group only, W1 prediction reused beyond it), the common training period (2016-01 → 2023-08), training-row counts required, the two tables kept apart, the eight-month fallback documented | the plan now matches the supervisor's §5.2–§5.3 wording |
+| 8 | **Second forecast series `jma_seamless` collected** | 2016-01 → 2025-08 into `data/raw/openmeteo/forecast_model_jma/`, calendar-year chunks, same manifest and guards; `collect_weather` now treats any non-reanalysis series as a forecast series and reads the second series from `weather.tiers.W2.secondary` | **10 files, 84,744 rows, 10 requests, 1.16 MB**; every variable non-null every year; grid 28.5/77.0, elev 231 m (**1.0°**) |
+| 9 | **JMA lead analysis** | New `src/airquality/audit_weather_jma.py` → `reports/audit/weather_tiers_jma.md` + `.json`, wired into `audit --only jma` | Forecast output, not reanalysis: **2.1%** of 2024 `temperature_2m` hours identical, mean abs diff **1.68 °C**. All three JMA names → **HTTP 400 "model run is not available"**, so the direct method is impossible. This module's own sawtooth is **inconclusive** (1.85 at 6 h vs 2.19 at 12 h in 2024; 1.43 vs 2.10 in 2022), so the cycle evidence is the supervisor's finer test (3.18 vs 1.35). Lead: **0–11 h, PARTIALLY VERIFIED — an inference**, with the 1.0° resolution caveat stated as making a "weather adds little" result conservative |
+| 10 | **The `models=` trap recorded and tested** | `collect_weather.fetch_window` adds `models=` only for a non-reanalysis series; `tests/test_collectors.py::test_the_archive_collector_never_sends_a_model` asserts an archive request carries none; recorded in `weather_tier_plan.md` §8, `docs/data_sources.md` and the decision log | test passes; the archive URL and the absent parameter are both asserted |
+| 11 | **P3 findings recorded, not acted on** | Sentinels at 999.99 µg/m³ (`site_113` 2016–2017, `site_277` 2016–2018 and 2020), the naive-IST vs aware-IST join, and stuck-sensor runs (51 h at `site_277`, 49 h at `site_115`) are written into the risk register and the coverage audit, for P3 to quantify | no data was deleted, capped or moved |
+
+**Tests and lint after the corrections.** `pytest -q` → **96 passed** (92 → 96: monthly coverage,
+assigned cross-city ids, the archive-never-sends-`models` assertion, and the forecast-sends-model
+assertion). `ruff check .` → `All checks passed!`. `python -m airquality validate` → OK.
 
 ## Supervisor Gate 1 review — 2026-11-23 `[SUPERVISOR]`
 
@@ -279,6 +308,7 @@ tables with two clearly different training periods**, never mixing them.
 **Gate 1 is not yet signed** — it is approved in substance and awaiting the two corrections
 in `docs/gates/p2_corrections_prompt.md`. Once those are applied and re-verified, Gate 1 can
 be signed without further discussion.
+*(Superseded 2026-11-23 by the signature below, after the corrections were re-verified.)*
 
 ### What this phase proves — and what it does not
 
@@ -295,3 +325,76 @@ still holds naive IST timestamps, possible 999.99 sentinel values, and a timezon
 that differs between the air and weather layers. The JMA lead is bounded, not measured. CI
 has still never run. And the central question is untouched: the data is in place, the answer
 is not.
+
+## Supervisor Gate 1 re-verification and signature — 2026-11-23 `[SUPERVISOR]`
+
+**Verdict: GATE 1 SIGNED.** Both corrections required at Gate 1 are applied and were
+independently re-verified. No blocking defect remains.
+
+**Gate 1 approves, and from here on these are fixed:** source = **XKDR India Air Quality
+Database** (CC BY 4.0); primary station = **Delhi Shadipur (`site_113`)**; target = **hourly
+PM2.5 (µg/m³)**; exceedance = **24-hour mean > 60 µg/m³**; same-city backups `site_115` /
+`site_114`; cross-city `site_277` / `site_276`; frozen test window **2023-09-01 →
+2024-08-31**; the period **2024-09-01 → 2025-08-31 is excluded from evaluation**.
+
+### What was re-verified, and how
+
+Every claim in the corrections round was re-tested against the artefacts on disk and the live
+API, without relying on the implementer's report. Where a figure could be recomputed from the
+raw Parquet files, it was recomputed with an independent script rather than with the
+project's own audit helper.
+
+| Claim | Status | How it was checked | Result |
+|---|---|---|---|
+| The config carries the new window | **VERIFIED** | read `configs/config.yaml`; `python -m airquality validate` | `train_start` 2015-01-01, `train_end` 2023-08-31, `test_start` 2023-09-01, `test_end` 2024-08-31; `configuration OK` |
+| The exclusion is documented, not silent | **VERIFIED** | searched every `.md` in the repo for the excluded period | Named as excluded, with its reason, in `PROJECT_STATUS.md` (decision log, Gate 1 line, risk register), `docs/model_card.md`, `README.md`, `CHANGELOG.md`, `docs/learning/interview_notes.md`, `docs/learning/01_p0_p1.md`, `docs/progress/P1_progress.md` and `reports/audit/air_coverage.md` |
+| Frozen window 8,480 / 8,784 h (96.5%), 350 usable days, winter 2,140 / 2,184 (98.0%) | **VERIFIED (independently recomputed)** | own script over the raw Parquet, not the project's helper | **8,480 / 8,784 = 96.539%**, **350** days ≥18 h, **2,140 / 2,184 = 97.985%**; the monthly table matches cell for cell (Dec 98.9, Jan 98.4, Feb 96.6) |
+| The excluded window is 71.9% and has no winter | **VERIFIED** | same script | **6,303 / 8,760 = 71.95%**, 264 usable days; **2025-01, -02 and -03 → 0 rows each** |
+| `site_277` was collected | **VERIFIED** | manifest + own Parquet count | manifest holds **179** entries for `site_277`, **120** PM2.5 files, **79,752 rows**, 79,752 / 96,432 = **82.70%**; **no empty year**; 2019–2024 = 95.2–97.1% |
+| `site_277`'s coordinates came from the API | **VERIFIED** | live `GET /v1/stations` with the personal key (`x-tier: full`) | `site_277` = "Lalbagh, Lucknow - CPCB", **26.8458805, 80.9365541** — identical to the config |
+| `site_272` is gone | **VERIFIED** | filesystem + manifest + every report | the directory is absent; the manifest holds **1,161** entries = 1,181 − 199 + 179, with no `site_272` entry; `site_272` appears in **no** file under `reports/audit/` |
+| The raw layer is 697 files / 461,516 rows | **VERIFIED** | own count over `data/raw/xkdr/` | **697** Parquet files, **461,516** rows (site_113 122,817; site_114 98,299; site_115 76,745; site_276 83,903; site_277 79,752) |
+| The p95 label is fixed | **VERIFIED** | recomputed from the raw values | 2024 alone: median **98.05**, p95 **320.32**; whole record: median **79.35**, p95 **273.79** — both periods are now labelled in the summary |
+| The tier plan carries the sign-off amendments | **VERIFIED** | read `reports/audit/weather_tier_plan.md` §1–§9 | two horizon groups; `w2_available` dropped as a feature; common training period **2016-01-01 → 2023-08-31**; training-row counts required; Table A and Table B never mixed; the eight-month fallback documented; the 1.0° caveat next to every JMA number; the `models=` trap recorded |
+| The JMA series was collected | **VERIFIED** | own Parquet read | **10** files, **84,744** rows, 1,182,350 bytes, 2016-01-01 → 2025-08-31, six variables; grid 28.5 / 77.0 / 231 m (**1.0°**) |
+| JMA is forecast output, not the reanalysis | **VERIFIED (independently recomputed)** | own comparison against the collected reanalysis, 2024 | temperature **185 / 8,784 = 2.1%** identical, mean abs diff **1.68 °C**; wind 0.5% / 4.04; precipitation 80.6% / 0.16 ✓ |
+| The JMA lead is not over-claimed | **VERIFIED (honesty)** | read `reports/audit/weather_tiers_jma.md` | the module's own sawtooth is reported **inconclusive** (1.85 at 6 h vs 2.19 at 12 h in 2024); all three JMA model names returned HTTP 400; the lead is stated as **0–11 h, PARTIALLY VERIFIED — an inference**, with the 1.0° conservatism stated next to it |
+| The `models=` trap is enforced, not only documented | **VERIFIED** | read the test and ran the suite | `test_the_archive_collector_never_sends_a_model` asserts `"models" not in params`; `test_the_forecast_collector_sends_the_explicit_model` asserts `models == "jma_seamless"`; `audit --only jma` runs clean |
+| The P3 findings were recorded, not acted on | **VERIFIED** | own recomputation | sentinels ≥999: `site_113` **18** rows (2016–2017), `site_277` **45** rows (2016/2017/2018/2020) — **no value was altered**; longest identical runs: `site_277` **51 h**, `site_115` **49 h**, `site_114` **48 h**; air timestamps are **naive**, weather timestamps are **aware UTC** — the join hazard is real |
+| Tests and lint | **VERIFIED** | `pytest -q`, `ruff check .`, `airquality validate` | **96 passed** in 4.91 s; **All checks passed!**; `configuration OK` |
+| The personal key is in use and stays secret | **VERIFIED** | `api_key()` plus a secret scan of the tree and of every git object | `USING DEMO KEY? False`, length **47**; **0** occurrences of either key outside `.env`, and **0** in all **144** loose git objects, including the new P2 commit `7b8cb10` |
+| The supervisor's own section was not edited | **VERIFIED** | compared the working file with the committed blob | **byte-identical** to the version committed in `7b8cb10` |
+| CI would pass | **UNVERIFIED** | no remote until P9 | unchanged from P1 |
+
+### Findings that are not blocking, carried into P3
+
+1. **Sentinels exist at two stations the summary did not name.** `site_114` has **2** rows
+   ≥999.0 (2012 and 2016) and `site_276` has **2** rows ≥999.0 (2017). The P3-findings list
+   named only `site_113` and `site_277`. P3 must quantify the ceiling across **all five**
+   stations, not the two that happen to be the worst.
+2. **"All six variables non-null every year" is off by one hour.** JMA 2016 `precipitation` is
+   8,783 of 8,784. `weather_tiers_jma.md` shows the correct 8,783; the one-line summary in
+   this file does not.
+3. **The CLI help text is stale.** `audit --only` offers five choices, but the help still
+   says "run one audit instead of all four".
+4. **The whole-record median is 79.35**, printed as "79.4" in the summary (NumPy rounds it to
+   79.3). Immaterial, and the two periods are correctly labelled.
+
+### One finding that is not about the corrections, but must not be lost
+
+**The configured purge gap is not honoured by the configured dates.**
+`splits.purge_gap_hours` is 192 (= max lag 168 + max horizon 24), and `validate_config` checks
+that this number is large enough — but it never checks the gap *between* `train_end` and
+`test_start`, and that gap is now **zero hours** (`2023-08-31` → `2023-09-01`). If `train_end`
+is read as "the last allowed origin", then **every** training origin on 2023-08-31 has a
+target at `origin + h` that falls **inside the frozen test window**: 24 hours of origins × up
+to 24 horizons, on the order of 450 contaminated training rows. P3 records this; P4 must
+enforce one of the two readings explicitly — either training origins stop at
+`test_start − 24 h`, or `train_end` is redefined as the last allowed *target* — and must test
+it.
+
+### Gate 1 decision
+
+**APPROVED — Gate 1 is signed on 2026-11-23.** The source, the station, the parameter, the
+unit, the exceedance metric, the frozen test window and the excluded period are all fixed.
+**P3 may start.** The test window stays untouched until P7.

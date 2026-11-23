@@ -1,0 +1,357 @@
+{
+ "series": "forecast_model_jma",
+ "model": "jma_seamless",
+ "grid": {
+  "latitude": 28.5,
+  "longitude": 77.0,
+  "elevation": 231.0
+ },
+ "coverage": [
+  {
+   "year": 2016,
+   "rows": 8784,
+   "first": "2016-01-01 00:00:00+00:00",
+   "last": "2016-12-31 23:00:00+00:00",
+   "temperature_2m": 8784,
+   "relative_humidity_2m": 8784,
+   "wind_speed_10m": 8784,
+   "wind_direction_10m": 8784,
+   "precipitation": 8783,
+   "pressure_msl": 8784
+  },
+  {
+   "year": 2017,
+   "rows": 8760,
+   "first": "2017-01-01 00:00:00+00:00",
+   "last": "2017-12-31 23:00:00+00:00",
+   "temperature_2m": 8760,
+   "relative_humidity_2m": 8760,
+   "wind_speed_10m": 8760,
+   "wind_direction_10m": 8760,
+   "precipitation": 8760,
+   "pressure_msl": 8760
+  },
+  {
+   "year": 2018,
+   "rows": 8760,
+   "first": "2018-01-01 00:00:00+00:00",
+   "last": "2018-12-31 23:00:00+00:00",
+   "temperature_2m": 8760,
+   "relative_humidity_2m": 8760,
+   "wind_speed_10m": 8760,
+   "wind_direction_10m": 8760,
+   "precipitation": 8760,
+   "pressure_msl": 8760
+  },
+  {
+   "year": 2019,
+   "rows": 8760,
+   "first": "2019-01-01 00:00:00+00:00",
+   "last": "2019-12-31 23:00:00+00:00",
+   "temperature_2m": 8760,
+   "relative_humidity_2m": 8760,
+   "wind_speed_10m": 8760,
+   "wind_direction_10m": 8760,
+   "precipitation": 8760,
+   "pressure_msl": 8760
+  },
+  {
+   "year": 2020,
+   "rows": 8784,
+   "first": "2020-01-01 00:00:00+00:00",
+   "last": "2020-12-31 23:00:00+00:00",
+   "temperature_2m": 8784,
+   "relative_humidity_2m": 8784,
+   "wind_speed_10m": 8784,
+   "wind_direction_10m": 8784,
+   "precipitation": 8784,
+   "pressure_msl": 8784
+  },
+  {
+   "year": 2021,
+   "rows": 8760,
+   "first": "2021-01-01 00:00:00+00:00",
+   "last": "2021-12-31 23:00:00+00:00",
+   "temperature_2m": 8760,
+   "relative_humidity_2m": 8760,
+   "wind_speed_10m": 8760,
+   "wind_direction_10m": 8760,
+   "precipitation": 8760,
+   "pressure_msl": 8760
+  },
+  {
+   "year": 2022,
+   "rows": 8760,
+   "first": "2022-01-01 00:00:00+00:00",
+   "last": "2022-12-31 23:00:00+00:00",
+   "temperature_2m": 8760,
+   "relative_humidity_2m": 8760,
+   "wind_speed_10m": 8760,
+   "wind_direction_10m": 8760,
+   "precipitation": 8760,
+   "pressure_msl": 8760
+  },
+  {
+   "year": 2023,
+   "rows": 8760,
+   "first": "2023-01-01 00:00:00+00:00",
+   "last": "2023-12-31 23:00:00+00:00",
+   "temperature_2m": 8760,
+   "relative_humidity_2m": 8760,
+   "wind_speed_10m": 8760,
+   "wind_direction_10m": 8760,
+   "precipitation": 8760,
+   "pressure_msl": 8760
+  },
+  {
+   "year": 2024,
+   "rows": 8784,
+   "first": "2024-01-01 00:00:00+00:00",
+   "last": "2024-12-31 23:00:00+00:00",
+   "temperature_2m": 8784,
+   "relative_humidity_2m": 8784,
+   "wind_speed_10m": 8784,
+   "wind_direction_10m": 8784,
+   "precipitation": 8784,
+   "pressure_msl": 8784
+  },
+  {
+   "year": 2025,
+   "rows": 5832,
+   "first": "2025-01-01 00:00:00+00:00",
+   "last": "2025-08-31 23:00:00+00:00",
+   "temperature_2m": 5832,
+   "relative_humidity_2m": 5832,
+   "wind_speed_10m": 5832,
+   "wind_direction_10m": 5832,
+   "precipitation": 5832,
+   "pressure_msl": 5832
+  }
+ ],
+ "reanalysis_comparison_2024": [
+  {
+   "variable": "temperature_2m",
+   "rows": 8784,
+   "identical": 185,
+   "mean_abs_diff": 1.6796448087431695,
+   "mean_diff": 0.6579462659380693,
+   "identical_fraction": 0.021061020036429873
+  },
+  {
+   "variable": "wind_speed_10m",
+   "rows": 8784,
+   "identical": 42,
+   "mean_abs_diff": 4.039902094717669,
+   "mean_diff": -3.6566598360655735,
+   "identical_fraction": 0.0047814207650273225
+  },
+  {
+   "variable": "relative_humidity_2m",
+   "rows": 8784,
+   "identical": 372,
+   "mean_abs_diff": 11.8025956284153,
+   "mean_diff": -8.774817850637524,
+   "identical_fraction": 0.04234972677595628
+  },
+  {
+   "variable": "precipitation",
+   "rows": 8784,
+   "identical": 7084,
+   "mean_abs_diff": 0.15969945355191253,
+   "mean_diff": -0.03155737704918033,
+   "identical_fraction": 0.8064663023679417
+  }
+ ],
+ "cycles": [
+  {
+   "period": 3,
+   "bins": {
+    "0": 1.6231333333333333,
+    "1": 1.8184,
+    "2": 1.5910201149425287
+   },
+   "ratio": 1.142914525669391,
+   "lag_hours": 1
+  },
+  {
+   "period": 4,
+   "bins": {
+    "0": 1.36255,
+    "1": 1.9252643504531723,
+    "2": 1.665683520599251,
+    "3": 1.68645
+   },
+   "ratio": 1.4129862026737898,
+   "lag_hours": 1
+  },
+  {
+   "period": 6,
+   "bins": {
+    "0": 1.7695,
+    "1": 2.1473,
+    "2": 1.3938380281690141,
+    "3": 1.3303999999999998,
+    "4": 1.1605999999999999,
+    "5": 1.7269417475728155
+   },
+   "ratio": 1.850163708426676,
+   "lag_hours": 1
+  },
+  {
+   "period": 8,
+   "bins": {
+    "0": 1.287,
+    "1": 2.2862257281553395,
+    "2": 2.1102992957746483,
+    "3": 2.0415,
+    "4": 1.4381,
+    "5": 1.3303999999999998,
+    "6": 1.1605999999999999,
+    "7": 1.3314000000000001
+   },
+   "ratio": 1.9698653525377734,
+   "lag_hours": 1
+  },
+  {
+   "period": 12,
+   "bins": {
+    "0": 1.287,
+    "1": 2.2531,
+    "2": 1.0683823529411764,
+    "5": 2.3373456790123455,
+    "6": 2.252,
+    "7": 2.0415,
+    "8": 1.4381,
+    "9": 1.3303999999999998,
+    "10": 1.1605999999999999,
+    "11": 1.3314000000000001
+   },
+   "ratio": 2.187742686480929,
+   "lag_hours": 5
+  },
+  {
+   "period": 24,
+   "bins": {
+    "0": 1.287,
+    "1": 2.2531,
+    "2": 1.0683823529411764,
+    "17": 2.3373456790123455,
+    "18": 2.252,
+    "19": 2.0415,
+    "20": 1.4381,
+    "21": 1.3303999999999998,
+    "22": 1.1605999999999999,
+    "23": 1.3314000000000001
+   },
+   "ratio": 2.187742686480929,
+   "lag_hours": 17
+  }
+ ],
+ "cycles_2022": [
+  {
+   "period": 3,
+   "bins": {
+    "0": 1.6684333333333334,
+    "1": 1.7583666666666669,
+    "2": 1.4267028985507246
+   },
+   "ratio": 1.2324687000025396,
+   "lag_hours": 1
+  },
+  {
+   "period": 4,
+   "bins": {
+    "0": 1.714351851851852,
+    "1": 1.8407,
+    "2": 1.2759,
+    "3": 1.6334409594095942
+   },
+   "ratio": 1.4426679206834392,
+   "lag_hours": 1
+  },
+  {
+   "period": 6,
+   "bins": {
+    "0": 1.5944500000000001,
+    "1": 1.91805,
+    "2": 1.4871231155778895,
+    "3": 1.8163999999999998,
+    "4": 1.439,
+    "5": 1.344349315068493
+   },
+   "ratio": 1.4267497134123042,
+   "lag_hours": 1
+  },
+  {
+   "period": 8,
+   "bins": {
+    "0": 1.8873115577889448,
+    "1": 2.3143,
+    "2": 1.4483,
+    "3": 1.8163999999999998,
+    "4": 1.439,
+    "5": 1.3671,
+    "6": 1.1035,
+    "7": 1.4767979452054796
+   },
+   "ratio": 2.0972360670593564,
+   "lag_hours": 1
+  },
+  {
+   "period": 12,
+   "bins": {
+    "0": 2.0854,
+    "1": 2.3143,
+    "2": 1.4483,
+    "3": 1.8163999999999998,
+    "4": 1.439,
+    "5": 1.3671,
+    "6": 1.1035,
+    "7": 1.5218,
+    "8": 1.5527027027027027,
+    "11": 1.2089285714285716
+   },
+   "ratio": 2.0972360670593564,
+   "lag_hours": 1
+  },
+  {
+   "period": 24,
+   "bins": {
+    "0": 2.0854,
+    "1": 2.3143,
+    "2": 1.4483,
+    "3": 1.8163999999999998,
+    "4": 1.439,
+    "5": 1.3671,
+    "6": 1.1035,
+    "7": 1.5218,
+    "8": 1.5527027027027027,
+    "23": 1.2089285714285716
+   },
+   "ratio": 2.0972360670593564,
+   "lag_hours": 1
+  }
+ ],
+ "single_runs_probe": [
+  {
+   "model": "jma_gsm",
+   "run": "2026-05-01T00:00",
+   "status": "unavailable",
+   "detail": "GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {\"reason\":\"The requested model run is not available. Model: jma_gsm, run: 2026-05-01T00:00Z\",\"error\":true}"
+  },
+  {
+   "model": "jma_msm",
+   "run": "2026-05-01T00:00",
+   "status": "unavailable",
+   "detail": "GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {\"error\":true,\"reason\":\"The requested model run is not available. Model: jma_msm, run: 2026-05-01T00:00Z\"}"
+  },
+  {
+   "model": "jma_seamless",
+   "run": "2026-05-01T00:00",
+   "status": "unavailable",
+   "detail": "GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {\"reason\":\"The requested model run is not available. Model: jma_msm, run: 2026-05-01T00:00Z\",\"error\":true}"
+  }
+ ],
+ "lead_distribution": {},
+ "deployable_lead": null
+}

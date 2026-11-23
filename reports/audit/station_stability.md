@@ -23,9 +23,9 @@ A station that kept its name can still have changed what it measures. The bulk f
 | Year (January) | Parameters present, with row counts |
 |---|---|
 | 2009 | NO2 (457), NO (440) |
-| 2013 | NO2 (714), Ozone (713), SO2 (708), NO (694), NOx (694), MP-Xylene (664), Benzene (645), Toluene (622), Eth-Benzene (540), CO (108) |
+| 2013 | NO2 (714), Ozone (713), SO2 (708), NOx (694), NO (694), MP-Xylene (664), Benzene (645), Toluene (622), Eth-Benzene (540), CO (108) |
 | 2017 | Ozone (676), NOx (675), NO2 (674), PM2.5 (673), NO (672), Benzene (665), SO2 (660), CO (658), Toluene (656), Eth-Benzene (641), MP-Xylene (604) |
-| 2021 | NOx (737), NO2 (737), SO2 (736), NO (735), Ozone (734), Toluene (730), CO (730), Benzene (730), PM2.5 (730), PM10 (708), Eth-Benzene (540), O_Xylene (424), MP-Xylene (335), NH3 (114) |
+| 2021 | NOx (737), NO2 (737), SO2 (736), NO (735), Ozone (734), Toluene (730), Benzene (730), PM2.5 (730), CO (730), PM10 (708), Eth-Benzene (540), O_Xylene (424), MP-Xylene (335), NH3 (114) |
 
 This is the evidence behind the single most consequential fact this phase found: **`site_113` has no PM2.5 before 2015**, although its metadata `first_seen` is 2009. The early years carry gaseous pollutants only (NO, NO2, SO2, O3, benzene, toluene, xylenes); PM2.5 first appears in the 2015 files, and the collector's first PM2.5 reading is 2015-03-23. The P0 station table quoted the station's overall span as if it were the PM2.5 span.
 

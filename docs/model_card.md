@@ -14,10 +14,28 @@ to decide whether to go outside, close a school or issue an advisory.
 - **No warranty.** XKDR publishes the data as received; readings are preliminary and not
   validated for regulatory, legal or health decisions.
 
+## Evaluation period
+
+The final test set is **2023-09-01 → 2024-08-31**; training ends 2023-08-31 and the model is
+evaluated on the test window once.
+
+**The period 2024-09-01 → 2025-08-31 is excluded from evaluation.** It exists in the record,
+but January, February and March 2025 return zero rows for every parameter at every station in
+the public CPCB archive as re-published by XKDR, which leaves that window 72% covered and with
+no January or February — no Delhi winter peak. Evaluating on the observed hours would
+systematically understate the error and distort every exceedance metric, so the window is
+stated here as excluded rather than quietly used. This is a property of the source archive,
+not of this pipeline.
+
 ## Known limitations
 
 - The archive is stale: the station's last reading is 2025-09-01, so forecasts are
   demonstrations on historical data, not current conditions.
+- **The app and the evaluation are on different periods.** The app's demonstration forecast
+  runs from the last available observation (2025-09-01), while the evaluated test set ends
+  2024-08-31. A forecast shown in the app is not a test-set forecast, and its accuracy is not
+  a test-set metric; the Data-and-limits page (P8) must say so plainly instead of letting the
+  two be conflated.
 - One station, one city. Nothing here generalises to other cities without re-checking.
 - Sensor gaps are flagged, not hidden; missingness varies by season.
 

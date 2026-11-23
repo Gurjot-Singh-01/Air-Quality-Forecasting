@@ -72,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit = subparsers.add_parser("audit", help="regenerate the reports in reports/audit/")
     audit.add_argument(
         "--only",
-        choices=["air", "stability", "weather", "cross"],
+        choices=["air", "stability", "weather", "jma", "cross"],
         default=None,
         help="run one audit instead of all four",
     )
@@ -169,7 +169,7 @@ def _run_p2_command(args: argparse.Namespace, config: Config) -> int:
         print(f"wrote {collect_openaq.run(config)}")
         return EXIT_OK
 
-    from airquality import audit_air, audit_stability, audit_weather_tiers
+    from airquality import audit_air, audit_stability, audit_weather_jma, audit_weather_tiers
 
     written: list[str] = []
     if args.only in (None, "air"):
@@ -178,6 +178,8 @@ def _run_p2_command(args: argparse.Namespace, config: Config) -> int:
         written.append(str(audit_stability.run(config, download=not args.no_download)))
     if args.only in (None, "weather"):
         written.append(str(audit_weather_tiers.run(config)))
+    if args.only in (None, "jma"):
+        written.append(str(audit_weather_jma.run(config)))
     if args.only in (None, "cross"):
         from airquality import collect_openaq
 

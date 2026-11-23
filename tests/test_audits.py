@@ -7,6 +7,8 @@ hand rather than by the function under test.
 
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import pytest
 
@@ -97,6 +99,18 @@ def test_year_stats_coverage_is_rows_over_the_hours_in_that_year():
     assert stats.units == ("µg/m³",)
     assert stats.minimum == stats.maximum == 50.0
     assert stats.negative_values == 0
+
+
+def test_monthly_coverage_reports_each_month_separately():
+    # Every hour of November 2023 (30 days), nothing in December.
+    frame = pd.DataFrame(
+        {"collected_at": pd.to_datetime(pd.date_range("2023-11-01", periods=720, freq="h"))}
+    )
+    months = audit_air.coverage_by_month(frame, date(2023, 11, 1), date(2023, 12, 31))
+    assert [entry["period"] for entry in months] == ["2023-11", "2023-12"]
+    assert months[0]["rows"] == 720
+    assert months[0]["coverage"] == pytest.approx(1.0)
+    assert months[1]["rows"] == 0
 
 
 def test_negative_values_are_counted_because_pm25_cannot_be_negative():

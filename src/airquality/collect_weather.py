@@ -43,6 +43,14 @@ MANIFEST_NAME = "manifest.json"
 
 REANALYSIS_SERIES = "reanalysis"
 FORECAST_SERIES = "forecast_model"
+JMA_SERIES = "forecast_model_jma"
+
+#: The reanalysis endpoint must **never** receive a ``models=`` parameter. Adding one
+#: makes ``archive-api`` return forecast-model output instead of reanalysis, and a
+#: comparison then silently becomes forecast-vs-forecast with a mean error of 0.00 --
+#: a result that looks like a perfect model and is actually a broken request.
+#: ``models=`` belongs only on ``historical-forecast-api`` and ``single-runs-api``.
+ARCHIVE_FORBIDS_MODELS = True
 
 
 def assert_explicit_model(model: str | None) -> str:
@@ -157,7 +165,7 @@ def fetch_window(
         "hourly": ",".join(variables),
         "timezone": "UTC",
     }
-    if series == FORECAST_SERIES:
+    if series != REANALYSIS_SERIES:
         params["models"] = assert_explicit_model(model)
 
     url = _endpoint(config, series)
@@ -302,21 +310,59 @@ def fetch_archived_forecast(start: date, end: date, model: str, *, config: Confi
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
+def secondary_series(config: Config) -> list[dict[str, Any]]:
+    """The extra archived-forecast series declared under ``weather.tiers.W2``.
+
+    Read from the YAML so the model, its directory and its window have one source of
+    truth. An absent block means "none", which keeps a config without a second
+    series loadable.
+    """
+    block = (config.raw.get("weather", {}).get("tiers", {}).get("W2", {}) or {}).get(
+        "secondary"
+    )
+    if not isinstance(block, dict) or not block:
+        return []
+    return [
+        {
+            "model": assert_explicit_model(str(block.get("model"))),
+            "series": str(block.get("series") or f"forecast_model_{block.get('model')}"),
+            "start": _as_date(block.get("window_start"), "window_start"),
+            "end": _as_date(block.get("window_end"), "window_end"),
+        }
+    ]
+
+
+def _as_date(value: Any, where: str) -> date:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str) and value:
+        return date.fromisoformat(value[:10])
+    raise ValueError(f"weather.tiers.W2.secondary.{where} must be a date, got {value!r}")
+
+
 def collect(config: Config | None = None, *, delay: float | None = None,
             session: Any = None, progress: bool = True) -> dict[str, Any]:
-    """Collect both series over their configured windows."""
+    """Collect every configured series over its own window."""
     config = config or load_config()
     w1_start = config.splits.train_start
-    reanalysis = collect_series(
+    results: dict[str, Any] = {}
+    results[REANALYSIS_SERIES] = collect_series(
         config, REANALYSIS_SERIES, w1_start, config.splits.test_end,
         delay=delay, session=session, progress=progress,
     )
     w2 = config.weather_tiers["W2"]
-    forecast = collect_series(
+    results[FORECAST_SERIES] = collect_series(
         config, FORECAST_SERIES, w2.window_start, w2.window_end, model=w2.models[0],
         delay=delay, session=session, progress=progress,
     )
-    return {REANALYSIS_SERIES: reanalysis, FORECAST_SERIES: forecast}
+    for extra in secondary_series(config):
+        results[extra["series"]] = collect_series(
+            config, extra["series"], extra["start"], extra["end"], model=extra["model"],
+            delay=delay, session=session, progress=progress,
+        )
+    return results
 
 
 def main(argv: list[str] | None = None) -> int:

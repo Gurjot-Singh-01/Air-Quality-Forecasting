@@ -204,6 +204,52 @@ def test_the_forecast_series_accepts_an_explicit_model():
     assert collect_weather.assert_explicit_model("gfs_seamless") == "gfs_seamless"
 
 
+def _weather_payload(config, hours: int = 24) -> dict:
+    stamps = pd.date_range("2024-01-01", periods=hours, freq="h", tz="UTC")
+    return {
+        "hourly": {
+            "time": list(stamps.strftime("%Y-%m-%dT%H:%M")),
+            **{name: [1.0] * hours for name in config.weather_variables},
+        }
+    }
+
+
+def _weather_calls(monkeypatch, config):
+    calls: list[dict] = []
+
+    def fake_request(url, *, params=None, **kwargs):
+        calls.append({"url": url, "params": dict(params or {})})
+        return FakeResponse({}, _weather_payload(config))
+
+    monkeypatch.setattr(io_module, "request", fake_request)
+    return calls
+
+
+def test_the_archive_collector_never_sends_a_model(config, monkeypatch):
+    """Adding ``models=`` to archive-api returns forecast output, not reanalysis.
+
+    The supervisor hit this: an archive request with ``models=jma_seamless`` silently
+    became forecast-vs-forecast, with a mean error of exactly 0.00 degC.
+    """
+    calls = _weather_calls(monkeypatch, config)
+    collect_weather.fetch_window(
+        config, collect_weather.REANALYSIS_SERIES, date(2024, 1, 1), date(2024, 1, 2)
+    )
+    assert len(calls) == 1
+    assert calls[0]["url"].startswith("https://archive-api.open-meteo.com")
+    assert "models" not in calls[0]["params"]
+
+
+def test_the_forecast_collector_sends_the_explicit_model(config, monkeypatch):
+    calls = _weather_calls(monkeypatch, config)
+    collect_weather.fetch_window(
+        config, collect_weather.JMA_SERIES, date(2024, 1, 1), date(2024, 1, 2),
+        model="jma_seamless",
+    )
+    assert calls[0]["params"]["models"] == "jma_seamless"
+    assert calls[0]["url"].startswith("https://historical-forecast-api.open-meteo.com")
+
+
 def test_weather_chunks_are_calendar_years():
     windows = collect_weather._chunks(date(2024, 6, 1), date(2025, 2, 1), 366)
     assert windows == [(date(2024, 6, 1), date(2024, 12, 31)), (date(2025, 1, 1), date(2025, 2, 1))]

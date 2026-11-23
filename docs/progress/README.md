@@ -60,4 +60,5 @@ Every progress file uses these five headings, in this order:
 |---|---|---|
 | P0 | (see `PROJECT_STATUS.md` — P0 predates this convention) | complete |
 | P1 | [`P1_progress.md`](P1_progress.md) | **complete** — D1–D8 accepted, D9 fixed 2026-11-22; P2 may start |
-| P2 | [`P2_progress.md`](P2_progress.md) | **complete** — supervisor Gate 1 review 2026-11-23: approved with corrections (test window, Lucknow station, JMA series); Gate 1 not yet signed |
+| P2 | [`P2_progress.md`](P2_progress.md) | **complete** — Gate 1 **SIGNED 2026-11-23** after the corrections were applied (test window moved to 2023-09-01 → 2024-08-31 and the old period excluded; `site_277` replaced `site_272`; `jma_seamless` collected and analysed; tier plan signed off) and independently re-verified. P3 may start |
+| P3 | [`P3_progress.md`](P3_progress.md) | not started — spec in `docs/gates/p3_prompt.md` |

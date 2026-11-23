@@ -6,6 +6,9 @@
 # ---- scratch / research probes (P0) ----
 _probe/
 
+# ---- implementer tool state (its own .gitignore says "do not commit it") ----
+.freebuff/
+
 # ---- data layers: raw, interim and processed data never enter git ----
 data/raw/
 data/interim/

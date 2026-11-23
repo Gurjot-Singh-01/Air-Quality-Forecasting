@@ -44,15 +44,18 @@ station:
       latitude: 28.6811736
       longitude: 77.3025234
   cross_city:
-    # P2 (2026-11-23): site_272 replaced site_297. The P0 audit had 362 usable 2024
-    # days and 89 winter days at site_272 versus 353/82 at site_297, and the P2 brief
-    # selects the denser record. The coverage audit decides if that holds.
-    - id: site_272
-      name: Kendriya Vidyalaya, Lucknow - CPCB
+    # Corrected 2026-11-23 (owner's Gate 1 decision 2). site_272 Kendriya Vidyalaya
+    # had three entirely empty years on the full record (2019, 2020, 2021: 0 PM2.5
+    # rows, verified against the API), so its apparent superiority in the 2024-only
+    # P0 audit was an artefact of looking at one year. site_277 Lalbagh has no empty
+    # years, the highest coverage of the Lucknow candidates (82.7% overall) and
+    # 95-97% in each of 2019-2024. That is the cross-city station now.
+    - id: site_277
+      name: Lalbagh, Lucknow - CPCB
       city: Lucknow
       state: Uttar Pradesh
-      latitude: 26.906111
-      longitude: 80.948222
+      latitude: 26.8458805
+      longitude: 80.9365541
     - id: site_276
       name: Nehru Nagar, Kanpur - UPPCB
       city: Kanpur
@@ -81,9 +84,16 @@ splits:
   # first_seen describes the station's gaseous pollutants only. A training window starting
   # in 2009 would make the walk-forward folds begin in years with no target at all.
   train_start: 2015-01-01
-  train_end: 2024-08-31
-  test_start: 2024-09-01
-  test_end: 2025-08-31
+  # Corrected 2026-11-23 (owner's Gate 1 decision 1). The most recent twelve months of
+  # the record cannot support an unbiased test set: January-March 2025 return zero
+  # rows for every parameter at every station, so 2024-09-01..2025-08-31 is only 72%
+  # covered and contains no January or February at all -- i.e. no Delhi winter peak.
+  # Evaluating on the observed hours would understate the error. The window moves back
+  # one year, which is the most recent twelve months that is fit for purpose. The
+  # period 2024-09-01..2025-08-31 is EXCLUDED from evaluation, not silently dropped.
+  train_end: 2023-08-31
+  test_start: 2023-09-01
+  test_end: 2024-08-31
   # purge_gap_hours >= max(lags) + max(horizons): 168 + 24 = 192
   purge_gap_hours: 192
   walk_forward:
@@ -129,6 +139,17 @@ weather:
       model: gfs_seamless
       window_start: 2023-01-01
       window_end: 2025-08-31
+      # Second archived-forecast series, added 2026-11-23. JMA's global model has a
+      # genuine forecast archive back to 2016 on the same free API, so the tier
+      # comparison can train every tier on a common multi-year period instead of
+      # confounding the tier with an eight-month training window. It is coarse
+      # (1.0 deg, ~110 km), so any "weather adds little" result drawn from it is
+      # conservative: it may understate what a sharp forecast would contribute.
+      secondary:
+        model: jma_seamless
+        series: forecast_model_jma
+        window_start: 2016-01-01
+        window_end: 2025-08-31
     W3:
       description: Future observed weather. An oracle, reported once as a labelled upper bound.
       allowed: false

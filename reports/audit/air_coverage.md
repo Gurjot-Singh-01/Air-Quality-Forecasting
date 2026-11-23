@@ -85,23 +85,6 @@ Record: `2015-03-23 17:00:00` → `2025-09-01 23:00:00` (naive IST), 76,745 rows
 
 **Whole record:** 76,745 rows of 96,432 expected hours (79.6%).
 
-## site_272 — Kendriya Vidyalaya, Lucknow - CPCB (Lucknow) — PM2.5
-
-Record: `2015-03-28 13:00:00` → `2025-09-01 23:00:00` (naive IST), 54,927 rows in 85 monthly files; median 56.89 µg/m³, p95 223.76 µg/m³.
-
-| Year | Rows | Hours expected | Coverage | Days 18h | Winter 18h | Gap (h) | Duplicates | Non-mono | Min | Max | Negative | Longest run | Units |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2015 | 5,976 | 8,760 | 68.2% | 242 | 29 | 247 | 0 | 0 | 0.05 | 869.54 | 0 | 24 | µg/m³ |
-| 2016 | 6,963 | 8,784 | 79.3% | 266 | 74 | 409 | 0 | 0 | 0.58 | 999.99 | 0 | 4 | µg/m³ |
-| 2017 | 7,220 | 8,760 | 82.4% | 295 | 52 | 232 | 0 | 0 | 0.52 | 999.99 | 0 | 5 | µg/m³ |
-| 2018 | 5,728 | 8,760 | 65.4% | 236 | 69 | 2483 | 0 | 0 | 0.06 | 867.86 | 0 | 2 | µg/m³ |
-| 2022 | 8,476 | 8,760 | 96.8% | 354 | 87 | 19 | 0 | 0 | 0.10 | 909.40 | 0 | 2 | µg/m³ |
-| 2023 | 8,388 | 8,760 | 95.8% | 349 | 90 | 101 | 0 | 0 | 0.10 | 945.60 | 0 | 5 | µg/m³ |
-| 2024 | 8,573 | 8,784 | 97.6% | 362 | 89 | 17 | 0 | 0 | 0.10 | 783.85 | 0 | 5 | µg/m³ |
-| 2025 | 3,603 | 8,760 | 41.1% | 151 | 0 | 15 | 0 | 0 | 0.20 | 353.68 | 0 | 5 | µg/m³ |
-
-**Whole record:** 54,927 rows of 70,128 expected hours (78.3%).
-
 ## site_276 — Nehru Nagar, Kanpur - UPPCB (Kanpur) — PM2.5
 
 Record: `2015-05-12 10:00:00` → `2025-08-29 12:00:00` (naive IST), 83,903 rows in 121 monthly files; median 56.00 µg/m³, p95 277.75 µg/m³.
@@ -122,6 +105,26 @@ Record: `2015-05-12 10:00:00` → `2025-08-29 12:00:00` (naive IST), 83,903 rows
 
 **Whole record:** 83,903 rows of 96,432 expected hours (87.0%).
 
+## site_277 — Lalbagh, Lucknow - CPCB (Lucknow) — PM2.5
+
+Record: `2015-03-20 14:00:00` → `2025-09-01 22:00:00` (naive IST), 79,752 rows in 120 monthly files; median 72.28 µg/m³, p95 256.50 µg/m³.
+
+| Year | Rows | Hours expected | Coverage | Days 18h | Winter 18h | Gap (h) | Duplicates | Non-mono | Min | Max | Negative | Longest run | Units |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2015 | 5,977 | 8,760 | 68.2% | 228 | 28 | 172 | 0 | 0 | 0.02 | 970.37 | 0 | 51 | µg/m³ |
+| 2016 | 7,181 | 8,784 | 81.8% | 279 | 80 | 330 | 0 | 0 | 0.13 | 999.99 | 0 | 14 | µg/m³ |
+| 2017 | 6,883 | 8,760 | 78.6% | 267 | 48 | 95 | 0 | 0 | 0.02 | 999.99 | 0 | 5 | µg/m³ |
+| 2018 | 5,617 | 8,760 | 64.1% | 231 | 66 | 2892 | 0 | 0 | 0.05 | 999.99 | 0 | 2 | µg/m³ |
+| 2019 | 8,506 | 8,760 | 97.1% | 354 | 88 | 60 | 0 | 0 | 0.03 | 719.48 | 0 | 8 | µg/m³ |
+| 2020 | 8,471 | 8,784 | 96.4% | 357 | 89 | 17 | 0 | 0 | 0.06 | 999.99 | 0 | 6 | µg/m³ |
+| 2021 | 8,472 | 8,760 | 96.7% | 360 | 90 | 104 | 0 | 0 | 0.50 | 997.10 | 0 | 2 | µg/m³ |
+| 2022 | 8,436 | 8,760 | 96.3% | 355 | 90 | 93 | 0 | 0 | 0.50 | 390.15 | 0 | 5 | µg/m³ |
+| 2023 | 8,496 | 8,760 | 97.0% | 356 | 88 | 12 | 0 | 0 | 0.30 | 696.83 | 0 | 4 | µg/m³ |
+| 2024 | 8,364 | 8,784 | 95.2% | 346 | 89 | 66 | 0 | 0 | 0.80 | 897.80 | 0 | 2 | µg/m³ |
+| 2025 | 3,349 | 8,760 | 38.2% | 138 | 0 | 26 | 0 | 0 | 0.80 | 218.70 | 0 | 4 | µg/m³ |
+
+**Whole record:** 79,752 rows of 96,432 expected hours (82.7%).
+
 ## Station comparison (regenerated from `/v1/stations`)
 
 Names, cities and sources are read from the station metadata the API returned, never typed. The P0 probe table mislabelled six of its ten rows; this table exists so that cannot recur.
@@ -131,7 +134,30 @@ Names, cities and sources are read from the station metadata the API returned, n
 | Shadipur, Delhi - CPCB | site_113 | Delhi | cpcb_caaqm | 2009-01-01 → 2025-09-01 | 2015-03-23 17:00:00 → 2025-09-01 23:00:00 | 81,965 | 79.35 | 273.79 |
 | IHBAS, Dilshad Garden, Delhi - CPCB | site_114 | Delhi | cpcb_caaqm | 2009-01-01 → 2025-09-01 | 2011-06-06 02:00:00 → 2025-09-01 22:00:00 | 98,299 | 91.60 | 333.84 |
 | NSIT Dwarka, Delhi - CPCB | site_115 | Delhi | cpcb_caaqm | 2009-01-01 → 2025-09-01 | 2015-03-23 17:00:00 → 2025-09-01 23:00:00 | 76,745 | 84.72 | 252.30 |
-| Kendriya Vidyalaya, Lucknow - CPCB | site_272 | Lucknow | cpcb_caaqm | 2009-03-01 → 2025-09-01 | 2015-03-28 13:00:00 → 2025-09-01 23:00:00 | 54,927 | 56.89 | 223.76 |
 | Nehru Nagar, Kanpur - UPPCB | site_276 | Kanpur | cpcb_caaqm | 2010-11-01 → 2025-08-29 | 2015-05-12 10:00:00 → 2025-08-29 12:00:00 | 83,903 | 56.00 | 277.75 |
+| Lalbagh, Lucknow - CPCB | site_277 | Lucknow | cpcb_caaqm | 2010-11-01 → 2025-09-01 | 2015-03-20 14:00:00 → 2025-09-01 22:00:00 | 79,752 | 72.28 | 256.50 |
 
 PM10 is collected for the primary station only: P3's EDA needs one second pollutant to relate PM2.5 to, and one station answers that without multiplying requests.
+
+## The frozen test window: `2023-09-01` → `2024-08-31` (site_113, PM2.5)
+
+This is the window the final model is evaluated on exactly once. It moved back one year on 2026-11-23 (owner's Gate 1 decision): the previous window, 2024-09-01 → 2025-08-31, is **excluded from evaluation** because January, February and March 2025 return zero rows for every parameter at every station, which left it 71.9% covered and with no January or February at all — i.e. no Delhi winter peak. That period exists in the record; it simply cannot support an unbiased test set, because evaluating on the observed hours understates the error. This is a property of the public CPCB archive as re-published by XKDR, not of this pipeline.
+
+| Month | Rows | Hours expected | Coverage |
+|---|---|---|---|
+| 2023-09 | 642 | 720 | 89.2% |
+| 2023-10 | 719 | 744 | 96.6% |
+| 2023-11 | 697 | 720 | 96.8% |
+| 2023-12 | 736 | 744 | 98.9% |
+| 2024-01 | 732 | 744 | 98.4% |
+| 2024-02 | 672 | 696 | 96.5% |
+| 2024-03 | 732 | 744 | 98.4% |
+| 2024-04 | 690 | 720 | 95.8% |
+| 2024-05 | 731 | 744 | 98.2% |
+| 2024-06 | 670 | 720 | 93.1% |
+| 2024-07 | 735 | 744 | 98.8% |
+| 2024-08 | 724 | 744 | 97.3% |
+
+**Window total:** 8,480 of 8,784 hours (96.5%); **350 days** carry at least 18 valid hours.
+
+**Winter months (Dec/Jan/Feb) in this window:** 2,140 of 2,184 hours (98.0%).

@@ -18,7 +18,7 @@ def test_config_command_prints_the_resolved_configuration(run_cli):
     result = run_cli("config")
     assert result.returncode == 0
     assert "site_113" in result.stdout
-    assert "2024-09-01 -> 2025-08-31" in result.stdout
+    assert "2023-09-01 -> 2024-08-31" in result.stdout
     assert "purge gap" in result.stdout
 
 
