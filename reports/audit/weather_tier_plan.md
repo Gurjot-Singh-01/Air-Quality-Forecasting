@@ -1,7 +1,7 @@
 # Weather-tier ablation plan (P5/P6 specification)
 
-**Status:** **approved by the supervisor at Gate 1, 2026-11-23**, with the amendments in
-`docs/gates/p2_corrections_prompt.md` §5. This document is the specification P5 and P6 must
+**Status:** **approved by the supervisor at Gate 1, 2026-11-23**, with the amendments recorded
+at the time in the Gate 1 corrections round. This document is the specification P5 and P6 must
 follow; the answers to the three questions it used to ask are recorded in §1.
 
 **Why this document exists.** `reports/audit/weather_tiers.md` measured the effective lead of

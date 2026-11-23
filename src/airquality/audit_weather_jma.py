@@ -380,7 +380,7 @@ def build_report(config: Config) -> tuple[str, dict[str, Any]]:
         "have nothing to do with run age.",
         "",
         "The cycle evidence this plan actually relies on is the supervisor's finer measurement "
-        "(2026-11-23, recorded in `docs/progress/P2_progress.md`): mean forecast error against "
+        "(2026-11-23, an independent session record): mean forecast error against "
         "the reanalysis binned by **hour-within-cycle** has a clear 12-hour structure, max/min "
         "ratio **3.18 at period 12 h versus 1.35 at period 6 h**. The coarse test above is "
         "consistent with a cycle no shorter than 8 h; it does not by itself prove 12 h, and it "

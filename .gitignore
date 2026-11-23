@@ -9,6 +9,14 @@ _probe/
 # ---- implementer tool state (its own .gitignore says "do not commit it") ----
 .freebuff/
 
+# ---- local working notes: the repo holds the project, not the agent's papers ----
+# These stay on disk and are untracked from 2026-11-23 onwards (owner's decision).
+PROJECT_STATUS.md
+CHANGELOG.md
+docs/progress/
+docs/gates/
+docs/learning/
+
 # ---- data layers: raw, interim and processed data never enter git ----
 data/raw/
 data/interim/

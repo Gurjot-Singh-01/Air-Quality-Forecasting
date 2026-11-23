@@ -51,7 +51,7 @@ A stitched series is assembled from successive runs, so its error against the re
 
 **This test is not sharp enough to settle the cycle, and it is reported as such.** The ratio rises with the period and then saturates: 1.85 at 6 h against 2.19 at 12 h in 2024, and 1.43 against 2.10 in 2022, where 8, 12 and 24 h give the same number. A year-long mean absolute error against a 0.25° reanalysis is a blunt instrument here; a coarse 1.0° forecast differs from the reanalysis for reasons that have nothing to do with run age.
 
-The cycle evidence this plan actually relies on is the supervisor's finer measurement (2026-11-23, recorded in `docs/progress/P2_progress.md`): mean forecast error against the reanalysis binned by **hour-within-cycle** has a clear 12-hour structure, max/min ratio **3.18 at period 12 h versus 1.35 at period 6 h**. The coarse test above is consistent with a cycle no shorter than 8 h; it does not by itself prove 12 h, and it is not claimed to.
+The cycle evidence this plan actually relies on is the supervisor's finer measurement (2026-11-23, an independent session record): mean forecast error against the reanalysis binned by **hour-within-cycle** has a clear 12-hour structure, max/min ratio **3.18 at period 12 h versus 1.35 at period 6 h**. The coarse test above is consistent with a cycle no shorter than 8 h; it does not by itself prove 12 h, and it is not claimed to.
 
 ## The direct method: per-run archives
 
@@ -59,9 +59,9 @@ The cycle evidence this plan actually relies on is the supervisor's finer measur
 
 | Model name | Status | Detail |
 |---|---|---|
-| `jma_gsm` | unavailable | GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {"reason":"The requested model run is not available. Model: jma_gsm, run: 2026-05-0 |
+| `jma_gsm` | unavailable | GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {"error":true,"reason":"The requested model run is not available. Model: jma_gsm, r |
 | `jma_msm` | unavailable | GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {"error":true,"reason":"The requested model run is not available. Model: jma_msm, r |
-| `jma_seamless` | unavailable | GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {"reason":"The requested model run is not available. Model: jma_msm, run: 2026-05-0 |
+| `jma_seamless` | unavailable | GET https://single-runs-api.open-meteo.com/v1/forecast failed with HTTP 400: {"error":true,"reason":"The requested model run is not available. Model: jma_msm, r |
 
 No JMA model name resolves to an archived run, so the direct method cannot be used: **the JMA effective lead is not measured.**
 
