@@ -102,6 +102,34 @@ splits:
   calibration:
     window_days: 90
 
+# ---------------------------------------------------------------------------
+# Quality-control rules (P3). Every rule here FLAGS a row; none deletes, caps or
+# interpolates a value. The flags live in data/interim and are visible to a
+# reader, who can then disagree with a rule and still use the data.
+# ---------------------------------------------------------------------------
+qc:
+  # Instrument ceiling. CPCB stations report 999.99 ug/m3 when the sensor is
+  # saturated; it is a censored value, not a measurement. Flagged, never removed:
+  # Delhi's real p95 is ~320 ug/m3, so a naive "value > 500 is impossible" rule
+  # would delete genuine data. 997.51 is a real reading at site_115 and is not a
+  # sentinel, which is why the threshold is 999.0 and not "anything near 1000".
+  sentinel_min: 999.0
+  # A value above this is flagged as physically implausible rather than censored.
+  # No PM2.5 value in the record comes near it (max non-sentinel is 997.51), so
+  # this rule currently flags nothing -- the report says so explicitly, so a
+  # reader can tell the rule ran rather than was skipped.
+  plausible_max: 2000.0
+  # Identical consecutive hourly values. PM2.5 is published to two decimals and
+  # a real series almost never repeats exactly; the longest runs measured in the
+  # raw layer are 15 h (site_113) to 51 h (site_277). Six hours is the point where
+  # a repeat stops looking like chance and starts looking like a stuck sensor.
+  # Runs are flagged, not dropped, so a false positive costs nothing.
+  stuck_run_min_hours: 6
+  # An hour-on-hour jump larger than this is flagged as physically impossible.
+  # Deliberately loose: Delhi PM2.5 really does swing hundreds of ug/m3 in an hour
+  # during an inversion break or a stubble-burning event.
+  jump_max_per_hour: 500.0
+
 thresholds:
   naaqs_pm25_24h: 60      # India NAAQS 24-hour PM2.5 standard, CPCB, 18 Nov 2009
   naaqs_pm25_annual: 40

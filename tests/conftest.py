@@ -26,6 +26,33 @@ def config():
 
 
 @pytest.fixture
+def temp_config(tmp_path, config):
+    """The shipped configuration with every path redirected into ``tmp_path``.
+
+    Lets the P3 pipeline be exercised end to end (raw in, interim out, report out)
+    on a handful of synthetic rows, without touching the owner's data directory and
+    without a single network call.
+    """
+    from dataclasses import replace
+
+    paths = replace(
+        config.paths,
+        root=tmp_path,
+        raw=tmp_path / "raw",
+        interim=tmp_path / "interim",
+        processed=tmp_path / "processed",
+        app=tmp_path / "app",
+        models=tmp_path / "models",
+        reports=tmp_path / "reports",
+        figures=tmp_path / "figures",
+        split_registry=tmp_path / "processed" / "splits.json",
+    )
+    for name in ("raw", "interim", "reports", "figures", "processed"):
+        getattr(paths, name).mkdir(parents=True, exist_ok=True)
+    return replace(config, paths=paths)
+
+
+@pytest.fixture
 def run_cli():
     """Run ``python -m airquality`` in a subprocess, exactly as a user would."""
 

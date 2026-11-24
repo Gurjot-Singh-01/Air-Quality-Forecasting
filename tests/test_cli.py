@@ -47,9 +47,17 @@ def test_missing_config_file_is_an_input_error(run_cli, tmp_path):
 
 
 def test_planned_command_says_which_phase_it_lands_in(run_cli):
-    result = run_cli("clean")
+    result = run_cli("train")
     assert result.returncode == 3
-    assert "P3" in result.stdout
+    assert "P5" in result.stdout
+
+
+def test_the_p3_commands_are_implemented_not_stubs(run_cli):
+    for command in ("clean", "validate-data", "audit-sql", "eda"):
+        result = run_cli(command, "--help")
+        assert result.returncode == 0, (command, result.stderr)
+        assert "not implemented yet" not in result.stdout
+        assert "not implemented yet" not in result.stderr
 
 
 def test_collect_air_is_implemented_not_a_stub(run_cli):

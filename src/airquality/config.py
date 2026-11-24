@@ -64,6 +64,7 @@ REQUIRED_TOP_LEVEL_KEYS = (
     "lags",
     "rolling_windows",
     "splits",
+    "qc",
     "thresholds",
     "seasons",
     "weather",
@@ -178,6 +179,16 @@ class SplitSpec:
 
 
 @dataclass(frozen=True)
+class QC:
+    """The P3 quality-control thresholds. Every one of them flags; none deletes."""
+
+    sentinel_min: float
+    plausible_max: float
+    stuck_run_min_hours: int
+    jump_max_per_hour: float
+
+
+@dataclass(frozen=True)
 class Thresholds:
     naaqs_pm25_24h: float
     naaqs_pm25_annual: float
@@ -216,6 +227,7 @@ class Config:
     lags: tuple[int, ...]
     rolling_windows: tuple[int, ...]
     splits: SplitSpec
+    qc: QC
     thresholds: Thresholds
     seasons: dict[str, tuple[int, ...]]
     weather_tiers: dict[str, WeatherTier]
@@ -333,6 +345,7 @@ def load_config(path: str | Path | None = None) -> Config:
     walk_forward = splits_payload.get("walk_forward", {})
     calibration = splits_payload.get("calibration", {})
     thresholds = payload["thresholds"]
+    qc_payload = payload["qc"]
 
     seasons_payload = payload["seasons"]
     if not isinstance(seasons_payload, dict) or not seasons_payload:
@@ -393,6 +406,20 @@ def load_config(path: str | Path | None = None) -> Config:
             ),
             calibration_days=_as_int(
                 calibration.get("window_days", 90), "splits.calibration.window_days"
+            ),
+        ),
+        qc=QC(
+            sentinel_min=_as_float(
+                _get(qc_payload, "sentinel_min", "qc"), "qc.sentinel_min"
+            ),
+            plausible_max=_as_float(
+                _get(qc_payload, "plausible_max", "qc"), "qc.plausible_max"
+            ),
+            stuck_run_min_hours=_as_int(
+                _get(qc_payload, "stuck_run_min_hours", "qc"), "qc.stuck_run_min_hours"
+            ),
+            jump_max_per_hour=_as_float(
+                _get(qc_payload, "jump_max_per_hour", "qc"), "qc.jump_max_per_hour"
             ),
         ),
         thresholds=Thresholds(
@@ -530,6 +557,19 @@ def validate_config(config: Config) -> list[str]:
     for name, months in config.seasons.items():
         if any(month < 1 or month > 12 for month in months):
             problems.append(f"seasons.{name} contains a month outside 1..12: {months}")
+
+    qc = config.qc
+    if qc.sentinel_min <= 0:
+        problems.append("qc.sentinel_min must be positive")
+    if qc.plausible_max <= qc.sentinel_min:
+        problems.append(
+            "qc.plausible_max must be above qc.sentinel_min: a censored ceiling value "
+            "is not the same finding as an implausible one"
+        )
+    if qc.stuck_run_min_hours < 2:
+        problems.append("qc.stuck_run_min_hours must be at least 2 to describe a run")
+    if qc.jump_max_per_hour <= 0:
+        problems.append("qc.jump_max_per_hour must be positive")
 
     if not config.weather_variables:
         problems.append("weather.variables must not be empty")
