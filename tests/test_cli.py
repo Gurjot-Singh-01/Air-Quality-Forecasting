@@ -60,6 +60,29 @@ def test_the_p3_commands_are_implemented_not_stubs(run_cli):
         assert "not implemented yet" not in result.stderr
 
 
+def test_the_p4_commands_are_implemented_not_stubs(run_cli):
+    for command in ("splits", "build-features", "forecast", "evaluate"):
+        result = run_cli(command, "--help")
+        assert result.returncode == 0, (command, result.stderr)
+        assert "not implemented yet" not in result.stdout
+        assert "not implemented yet" not in result.stderr
+
+
+def test_forecast_prints_ist_timestamps_and_the_stale_data_statement(run_cli):
+    result = run_cli("forecast")
+    assert result.returncode == 0, result.stderr
+    assert "forecast origin" in result.stdout
+    assert "IST" in result.stdout
+    assert "not a live service" in result.stdout
+    assert "without warranty" in result.stdout
+
+
+def test_evaluate_prints_the_report_it_wrote(run_cli):
+    result = run_cli("evaluate", "--no-smoke")
+    assert result.returncode == 0, result.stderr
+    assert "evaluation_validation.md" in result.stdout
+
+
 def test_collect_air_is_implemented_not_a_stub(run_cli):
     """P2: the collectors are real commands now, so they must not exit 3."""
     result = run_cli("collect-air", "--help")

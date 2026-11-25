@@ -65,6 +65,7 @@ REQUIRED_TOP_LEVEL_KEYS = (
     "rolling_windows",
     "splits",
     "qc",
+    "features",
     "thresholds",
     "seasons",
     "weather",
@@ -189,10 +190,50 @@ class QC:
 
 
 @dataclass(frozen=True)
+class FlagPolicy:
+    """What P4 does with P3's flags. Every value is a decision, made in the config."""
+
+    sentinel_features: str
+    sentinel_targets: str
+    stuck_features: str
+    stuck_targets: str
+
+
+@dataclass(frozen=True)
+class FeatureSpec:
+    """How the feature matrix is built (P4).
+
+    ``drop_long_lags`` is the one-line switch P5 tests: it keeps only lags and
+    windows up to ``long_lag_threshold`` hours. ``require_history`` says which rows
+    the matrix demands a usable history for (``none``, ``max_lag``, ``complete``).
+    """
+
+    drop_long_lags: bool
+    long_lag_threshold: int
+    require_history: str
+    flags: FlagPolicy
+
+
+@dataclass(frozen=True)
 class Thresholds:
     naaqs_pm25_24h: float
     naaqs_pm25_annual: float
     rolling_window_hours: int
+
+
+@dataclass(frozen=True)
+class WeatherSource:
+    """One archived-forecast series and the lead inside which it is a real forecast.
+
+    ``lead_hours`` is the effective lead measured (GFS) or inferred (JMA) in
+    ``reports/audit/weather_tiers*.md``. ``lead_status`` carries the evidence label
+    verbatim so no code path can quietly upgrade "PARTIALLY VERIFIED".
+    """
+
+    model: str
+    series: str
+    lead_hours: int
+    lead_status: str
 
 
 @dataclass(frozen=True)
@@ -204,6 +245,7 @@ class WeatherTier:
     window_start: date | None
     window_end: date | None
     oracle_only: bool
+    sources: tuple[WeatherSource, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -228,6 +270,7 @@ class Config:
     rolling_windows: tuple[int, ...]
     splits: SplitSpec
     qc: QC
+    features: FeatureSpec
     thresholds: Thresholds
     seasons: dict[str, tuple[int, ...]]
     weather_tiers: dict[str, WeatherTier]
@@ -284,6 +327,21 @@ def _parse_tiers(payload: Any) -> dict[str, WeatherTier]:
         where = f"weather.tiers.{tier_id}"
         model = body.get("model")
         models = (str(model),) if model else ()
+        sources_payload = body.get("sources", [])
+        if not isinstance(sources_payload, list):
+            raise ConfigError(f"{where}.sources must be a list")
+        sources = tuple(
+            WeatherSource(
+                model=str(_get(item, "model", f"{where}.sources[{index}]")),
+                series=str(_get(item, "series", f"{where}.sources[{index}]")),
+                lead_hours=_as_int(
+                    _get(item, "lead_hours", f"{where}.sources[{index}]"),
+                    f"{where}.sources[{index}].lead_hours",
+                ),
+                lead_status=str(item.get("lead_status", "UNLABELLED")),
+            )
+            for index, item in enumerate(sources_payload)
+        )
         start_value = body.get("window_start")
         end_value = body.get("window_end")
         window_start = (
@@ -298,6 +356,7 @@ def _parse_tiers(payload: Any) -> dict[str, WeatherTier]:
             window_start=window_start,
             window_end=window_end,
             oracle_only=_as_bool(body.get("oracle_only", False), f"{where}.oracle_only"),
+            sources=sources,
         )
     return tiers
 
@@ -346,6 +405,8 @@ def load_config(path: str | Path | None = None) -> Config:
     calibration = splits_payload.get("calibration", {})
     thresholds = payload["thresholds"]
     qc_payload = payload["qc"]
+    features_payload = payload["features"]
+    flags_payload = _get(features_payload, "flags", "features")
 
     seasons_payload = payload["seasons"]
     if not isinstance(seasons_payload, dict) or not seasons_payload:
@@ -420,6 +481,29 @@ def load_config(path: str | Path | None = None) -> Config:
             ),
             jump_max_per_hour=_as_float(
                 _get(qc_payload, "jump_max_per_hour", "qc"), "qc.jump_max_per_hour"
+            ),
+        ),
+        features=FeatureSpec(
+            drop_long_lags=_as_bool(
+                _get(features_payload, "drop_long_lags", "features"),
+                "features.drop_long_lags",
+            ),
+            long_lag_threshold=_as_int(
+                _get(features_payload, "long_lag_threshold", "features"),
+                "features.long_lag_threshold",
+            ),
+            require_history=str(
+                _get(features_payload, "require_history", "features")
+            ),
+            flags=FlagPolicy(
+                sentinel_features=str(
+                    _get(flags_payload, "sentinel_features", "features.flags")
+                ),
+                sentinel_targets=str(
+                    _get(flags_payload, "sentinel_targets", "features.flags")
+                ),
+                stuck_features=str(_get(flags_payload, "stuck_features", "features.flags")),
+                stuck_targets=str(_get(flags_payload, "stuck_targets", "features.flags")),
             ),
         ),
         thresholds=Thresholds(
@@ -571,6 +655,33 @@ def validate_config(config: Config) -> list[str]:
     if qc.jump_max_per_hour <= 0:
         problems.append("qc.jump_max_per_hour must be positive")
 
+    flags = config.features.flags
+    for name, value, allowed in (
+        ("sentinel_features", flags.sentinel_features, {"mask", "keep"}),
+        ("stuck_features", flags.stuck_features, {"mask", "keep"}),
+        ("sentinel_targets", flags.sentinel_targets, {"exclude", "keep"}),
+        ("stuck_targets", flags.stuck_targets, {"exclude", "keep"}),
+    ):
+        if value not in allowed:
+            problems.append(
+                f"features.flags.{name} is {value!r}; use one of {sorted(allowed)}"
+            )
+    if config.features.require_history not in {"none", "max_lag", "complete"}:
+        problems.append(
+            "features.require_history must be 'none', 'max_lag' or 'complete': a row "
+            "is either kept with a missing history or dropped by a stated rule"
+        )
+    if config.features.long_lag_threshold < 1:
+        problems.append("features.long_lag_threshold must be at least 1 h")
+
+    for tier in config.weather_tiers.values():
+        for source in tier.sources:
+            if source.lead_hours < 0:
+                problems.append(
+                    f"weather.tiers.{tier.tier_id} source {source.model}: lead_hours "
+                    "must not be negative"
+                )
+
     if not config.weather_variables:
         problems.append("weather.variables must not be empty")
     if config.app_stale_after_days < 1:
@@ -610,6 +721,8 @@ def summary(config: Config) -> str:
         f"test window      : {config.splits.test_start} -> {config.splits.test_end}",
         f"purge gap        : {config.splits.purge_gap_hours} h "
         f"(max lag {config.max_lag_hours} + horizon {config.horizon_max})",
+        f"features         : long lags {'dropped' if config.features.drop_long_lags else 'kept'}, "
+        f"require_history={config.features.require_history}",
         f"exceedance       : {config.thresholds.rolling_window_hours}-h mean > "
         f"{config.thresholds.naaqs_pm25_24h} {config.target_unit}",
         f"weather tiers    : {tiers}",

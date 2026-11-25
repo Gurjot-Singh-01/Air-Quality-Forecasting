@@ -21,10 +21,7 @@ from airquality.config import (
 
 #: Commands that are part of the interface but not implemented yet.
 PLANNED_COMMANDS = {
-    "build-features": "P4",
-    "forecast": "P4",
     "train": "P5",
-    "evaluate": "P6",
 }
 
 EXIT_OK = 0
@@ -99,6 +96,54 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers.add_parser("eda", help="write reports/eda/eda_report.md and the figures")
 
+    subparsers.add_parser(
+        "splits",
+        help="write the frozen split registry and print the folds",
+        description="Write data/splits/splits.json: five chronological folds, each with a "
+        "192 h purge gap, the per-horizon last admissible origin, the frozen test "
+        "window, the measured row counts and a SHA-256 of the content.",
+    )
+    subparsers.add_parser(
+        "build-features",
+        help="write reports/baselines/features.md: the feature blocks and row counts",
+    )
+    forecast = subparsers.add_parser(
+        "forecast",
+        help="produce a 24-hour demonstration forecast and a figure",
+        description="One command from the cleaned layer to a 24-hour forecast for the "
+        "primary station, with timestamps in Asia/Kolkata. A baseline, not a tuned "
+        "model, and a demonstration on bundled artefacts rather than a live service.",
+    )
+    forecast.add_argument(
+        "--origin",
+        default=None,
+        help="forecast origin in local time, e.g. '2025-08-20 18:00' "
+        "(default: the last observed hour)",
+    )
+    forecast.add_argument(
+        "--model",
+        choices=["persistence", "seasonal_persistence", "climatology"],
+        default="persistence",
+        help="which baseline issues the forecast (default: persistence)",
+    )
+    forecast.add_argument(
+        "--horizon-hours", type=int, default=None, help="horizons to issue (default: 24)"
+    )
+    evaluate = subparsers.add_parser(
+        "evaluate",
+        help="score the baselines on the walk-forward validation folds",
+        description="Write reports/baselines/evaluation_validation.md: per-horizon MAE, "
+        "RMSE, bias and skill against persistence, the 24-hour-mean exceedance "
+        "precision/recall/F1 with confusion counts, the instantaneous hourly rate, "
+        "the daily exceedance counts and the per-season breakdown. Validation folds "
+        "only; the frozen test window is never scored.",
+    )
+    evaluate.add_argument(
+        "--no-smoke",
+        action="store_true",
+        help="skip the ridge feature-pipeline smoke test",
+    )
+
     for name, phase in PLANNED_COMMANDS.items():
         subparsers.add_parser(name, help=f"planned for {phase}")
     return parser
@@ -145,6 +190,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command in {"clean", "validate-data", "audit-sql", "eda"}:
         return _run_p3_command(args, config)
+
+    if args.command in {"splits", "build-features", "forecast", "evaluate"}:
+        return _run_p4_command(args, config)
 
     parser.print_help()
     return EXIT_BAD_INPUT
@@ -240,6 +288,64 @@ def _run_p3_command(args: argparse.Namespace, config: Config) -> int:
     from airquality import eda
 
     print(f"wrote {eda.run(config)}")
+    return EXIT_OK
+
+
+def _run_p4_command(args: argparse.Namespace, config: Config) -> int:
+    """Dispatch the P4 split, feature, forecast and evaluation commands."""
+    if args.command == "splits":
+        from airquality import splits
+
+        destination = splits.run(config)
+        print(splits.describe(config))
+        print(f"wrote {destination}")
+        return EXIT_OK
+
+    if args.command == "build-features":
+        from airquality import features
+
+        print(features.describe(config))
+        print(f"wrote {features.report(config)}")
+        return EXIT_OK
+
+    if args.command == "forecast":
+        import pandas as pd
+
+        from airquality import forecast, io
+
+        try:
+            result, path = forecast.run(
+                config,
+                origin=args.origin,
+                model=args.model,
+                horizon_hours=args.horizon_hours,
+            )
+        except (forecast.ForecastError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_BAD_INPUT
+
+        issued = pd.Timestamp(result["origin_utc"].iloc[0]).tz_convert(config.local_timezone)
+        targets = io.to_local(result["target_utc"], timezone=config.local_timezone)
+        print(f"{config.station_primary.name} ({config.station_primary.station_id}), "
+              f"PM2.5 in {config.target_unit}")
+        print(f"forecast origin: {issued:%Y-%m-%d %H:%M} IST "
+              f"({result['origin_utc'].iloc[0]})")
+        print(f"model          : {result['model'].iloc[0]} (a baseline, not a tuned model)")
+        print("")
+        print("  target (IST)          horizon   predicted   observed")
+        for stamp, horizon, prediction, observed in zip(
+            targets, result["horizon"], result["prediction"], result["observed"], strict=True
+        ):
+            seen = "     -" if pd.isna(observed) else f"{observed:>6.1f}"
+            print(f"  {stamp:%Y-%m-%d %H:%M}      {horizon:>2} h   {prediction:>9.1f}   {seen}")
+        print("")
+        print(forecast.STALE_NOTE)
+        print(f"wrote {path}")
+        return EXIT_OK
+
+    from airquality import evaluate
+
+    print(f"wrote {evaluate.run(config, include_smoke=not args.no_smoke)}")
     return EXIT_OK
 
 

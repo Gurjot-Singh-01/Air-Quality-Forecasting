@@ -1,0 +1,137 @@
+{
+ "config": {
+  "max_horizon": 24,
+  "max_lag_hours": 168,
+  "n_folds": 5,
+  "purge_gap_hours": 192,
+  "test_end": "2024-08-31",
+  "test_start": "2023-09-01",
+  "train_end": "2023-08-31",
+  "train_start": "2015-01-01",
+  "val_months_per_fold": 3
+ },
+ "folds": [
+  {
+   "fold": 1,
+   "purge_gap_hours": 192,
+   "rows": {
+    "horizon": 24,
+    "train_full_history": 50758,
+    "train_origins": 56724,
+    "train_pairs": 54146,
+    "val_full_history": 1635,
+    "val_origins": 1989,
+    "val_pairs": 1804
+   },
+   "train_end_utc": "2022-05-23T18:30:00+00:00",
+   "train_start_utc": "2014-12-31T18:30:00+00:00",
+   "val_end_utc": "2022-08-31T18:30:00+00:00",
+   "val_start_utc": "2022-05-31T18:30:00+00:00"
+  },
+  {
+   "fold": 2,
+   "purge_gap_hours": 192,
+   "rows": {
+    "horizon": 24,
+    "train_full_history": 52429,
+    "train_origins": 58720,
+    "train_pairs": 55975,
+    "val_full_history": 1915,
+    "val_origins": 2097,
+    "val_pairs": 1999
+   },
+   "train_end_utc": "2022-08-23T18:30:00+00:00",
+   "train_start_utc": "2014-12-31T18:30:00+00:00",
+   "val_end_utc": "2022-11-30T18:30:00+00:00",
+   "val_start_utc": "2022-08-31T18:30:00+00:00"
+  },
+  {
+   "fold": 3,
+   "purge_gap_hours": 192,
+   "rows": {
+    "horizon": 24,
+    "train_full_history": 54313,
+    "train_origins": 60808,
+    "train_pairs": 57949,
+    "val_full_history": 1968,
+    "val_origins": 2086,
+    "val_pairs": 2023
+   },
+   "train_end_utc": "2022-11-22T18:30:00+00:00",
+   "train_start_utc": "2014-12-31T18:30:00+00:00",
+   "val_end_utc": "2023-02-28T18:30:00+00:00",
+   "val_start_utc": "2022-11-30T18:30:00+00:00"
+  },
+  {
+   "fold": 4,
+   "purge_gap_hours": 192,
+   "rows": {
+    "horizon": 24,
+    "train_full_history": 56281,
+    "train_origins": 62902,
+    "train_pairs": 59985,
+    "val_full_history": 1659,
+    "val_origins": 2003,
+    "val_pairs": 1832
+   },
+   "train_end_utc": "2023-02-20T18:30:00+00:00",
+   "train_start_utc": "2014-12-31T18:30:00+00:00",
+   "val_end_utc": "2023-05-31T18:30:00+00:00",
+   "val_start_utc": "2023-02-28T18:30:00+00:00"
+  },
+  {
+   "fold": 5,
+   "purge_gap_hours": 192,
+   "rows": {
+    "horizon": 24,
+    "train_full_history": 57954,
+    "train_origins": 64904,
+    "train_pairs": 61811,
+    "val_full_history": 1794,
+    "val_origins": 2053,
+    "val_pairs": 1919
+   },
+   "train_end_utc": "2023-05-23T18:30:00+00:00",
+   "train_start_utc": "2014-12-31T18:30:00+00:00",
+   "val_end_utc": "2023-08-31T18:30:00+00:00",
+   "val_start_utc": "2023-05-31T18:30:00+00:00"
+  }
+ ],
+ "note": "Frozen chronological split. Rebuild with `python -m airquality splits`; the file is byte-stable and its sha256 covers every other key here.",
+ "purge": {
+  "last_admissible_origin_utc": {
+   "1": "2023-08-31T16:30:00+00:00",
+   "10": "2023-08-31T07:30:00+00:00",
+   "11": "2023-08-31T06:30:00+00:00",
+   "12": "2023-08-31T05:30:00+00:00",
+   "13": "2023-08-31T04:30:00+00:00",
+   "14": "2023-08-31T03:30:00+00:00",
+   "15": "2023-08-31T02:30:00+00:00",
+   "16": "2023-08-31T01:30:00+00:00",
+   "17": "2023-08-31T00:30:00+00:00",
+   "18": "2023-08-30T23:30:00+00:00",
+   "19": "2023-08-30T22:30:00+00:00",
+   "2": "2023-08-31T15:30:00+00:00",
+   "20": "2023-08-30T21:30:00+00:00",
+   "21": "2023-08-30T20:30:00+00:00",
+   "22": "2023-08-30T19:30:00+00:00",
+   "23": "2023-08-30T18:30:00+00:00",
+   "24": "2023-08-30T17:30:00+00:00",
+   "3": "2023-08-31T14:30:00+00:00",
+   "4": "2023-08-31T13:30:00+00:00",
+   "5": "2023-08-31T12:30:00+00:00",
+   "6": "2023-08-31T11:30:00+00:00",
+   "7": "2023-08-31T10:30:00+00:00",
+   "8": "2023-08-31T09:30:00+00:00",
+   "9": "2023-08-31T08:30:00+00:00"
+  },
+  "rule": "an origin o is admissible for horizon h only if o + h is strictly before the period it predicts into"
+ },
+ "sha256": "2c68edc86a44e122a4bfb5597d93ac7f7acc4e13865643e16b49d33e3eeb92a4",
+ "test_window": {
+  "end_utc": "2024-08-31T18:30:00+00:00",
+  "start_utc": "2023-08-31T18:30:00+00:00"
+ },
+ "timezone": "Asia/Kolkata",
+ "version": 1
+}

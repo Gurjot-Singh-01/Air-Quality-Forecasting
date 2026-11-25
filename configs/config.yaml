@@ -20,7 +20,11 @@ paths:
   models: models
   reports: reports
   figures: reports/figures
-  split_registry: data/processed/splits.json
+  # Moved here from data/processed/ in P4: a frozen split in a git-ignored directory
+  # is not frozen, because a rebuild can change it and nobody sees the change. The
+  # registry carries a SHA-256 of its own content; it is rebuilt only by
+  # `python -m airquality splits`.
+  split_registry: data/splits/splits.json
 
 station:
   primary:
@@ -130,6 +134,32 @@ qc:
   # during an inversion break or a stubble-burning event.
   jump_max_per_hour: 500.0
 
+# ---------------------------------------------------------------------------
+# Feature construction (P4). The flag policy is a decision, not a deletion: P3
+# flagged rows and kept every value; P4 decides what a model may learn from.
+# ---------------------------------------------------------------------------
+features:
+  # The one-line switch P5 tests: keep only lags and windows up to
+  # long_lag_threshold hours. The EDA says r = 0.42 at lag 168 h, so the long lags
+  # carry signal -- but they cost ~7,000 rows at h = 24. P4 records both counts and
+  # decides nothing; the decision belongs against the W0 baseline.
+  drop_long_lags: false
+  long_lag_threshold: 24   # one day: beyond it a lag is "long"
+  # none | max_lag | complete. 'none' keeps a row with a missing history and lets
+  # the missingness features describe it; 'complete' drops it. Nothing is imputed.
+  require_history: none
+  flags:
+    # A 999.99 reading is the sensor's ceiling, not a concentration (Delhi p95 is
+    # ~320). As an input it would teach a phantom spike, so mask it; the row's
+    # missing_flag and hours_since_observation still record that it happened.
+    sentinel_features: mask
+    # Never train on a censored target: the true value is unknown.
+    sentinel_targets: exclude
+    # A flat run is the instrument's own output -- true as an input, but a frozen
+    # sensor is not a measurement of that hour, so it is not a target.
+    stuck_features: keep
+    stuck_targets: exclude
+
 thresholds:
   naaqs_pm25_24h: 60      # India NAAQS 24-hour PM2.5 standard, CPCB, 18 Nov 2009
   naaqs_pm25_annual: 40
@@ -167,6 +197,21 @@ weather:
       model: gfs_seamless
       window_start: 2023-01-01
       window_end: 2025-08-31
+      # The leads the feature builder is allowed to use. A W2 feature exists only
+      # at horizons <= lead_hours; beyond the lead the deployed framing reuses the
+      # W1 prediction unchanged (reports/audit/weather_tier_plan.md §2).
+      sources:
+        - model: gfs_seamless
+          series: forecast_model
+          lead_hours: 5
+          lead_status: "VERIFIED (measured against 25 per-run archives)"
+        - model: jma_seamless
+          series: forecast_model_jma
+          lead_hours: 11
+          lead_status: >-
+            PARTIALLY VERIFIED (inferred from the 12-hourly stitching cycle; an
+            inference, not a measurement -- the label is never upgraded)
+
       # Second archived-forecast series, added 2026-11-23. JMA's global model has a
       # genuine forecast archive back to 2016 on the same free API, so the tier
       # comparison can train every tier on a common multi-year period instead of
