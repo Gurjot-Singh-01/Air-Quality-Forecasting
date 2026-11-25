@@ -124,10 +124,12 @@ qc:
   # reader can tell the rule ran rather than was skipped.
   plausible_max: 2000.0
   # Identical consecutive hourly values. PM2.5 is published to two decimals and
-  # a real series almost never repeats exactly; the longest runs measured in the
-  # raw layer are 15 h (site_113) to 51 h (site_277). Six hours is the point where
-  # a repeat stops looking like chance and starts looking like a stuck sensor.
-  # Runs are flagged, not dropped, so a false positive costs nothing.
+  # a real series almost never repeats exactly; the longest runs measured on the
+  # completed hourly grid are 15 h (site_113) to 37 h (site_277). P2 reported 51 h
+  # for site_277, but that count was in raw row order, where a missing hour does not
+  # break a run; reports/validation/validation_report.md has both readings. Six
+  # hours is where a repeat stops looking like chance and starts looking like a
+  # stuck sensor. Runs are flagged, not dropped, so a false positive costs nothing.
   stuck_run_min_hours: 6
   # An hour-on-hour jump larger than this is flagged as physically impossible.
   # Deliberately loose: Delhi PM2.5 really does swing hundreds of ug/m3 in an hour

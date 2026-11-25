@@ -60,16 +60,27 @@ def test_a_single_column_built_from_the_next_hour_would_fail_that_check(syntheti
     assert base.loc[cut, "lag_1"] == altered.loc[cut, "lag_1"]
 
 
-def test_no_training_target_falls_inside_the_test_window(config):
-    """Catches the zero-hour purge gap the configuration leaves behind."""
-    series = clean.read_interim_series(config, "site_113", "PM2.5")
-    origins = pd.DatetimeIndex(series["timestamp_utc"])
+def test_no_training_target_falls_inside_the_test_window(config, training_origin_grid):
+    """Catches the zero-hour purge gap the configuration leaves behind.
+
+    Data-independent by construction: the origin index comes from the configuration,
+    not from the cleaned series, so this test runs on a fresh checkout and can never
+    skip for a missing layer. If the rule were relaxed to ``origin + horizon <=
+    boundary``, the boundary hour's target would land inside the frozen window and
+    this fails.
+    """
+    origins = training_origin_grid
     start, _ = guard.test_window_bounds(config)
     for horizon in range(config.horizon_min, config.horizon_max + 1):
         admissible = splits.admissible_origins(origins, config, horizon)
         targets = origins + pd.Timedelta(hours=horizon)
         assert bool((targets[admissible] < start).all())
         assert int((targets[~admissible] < start).sum()) == 0
+    # The mask has teeth: the frozen window's first hour is in the index, and no
+    # horizon may use it as an origin.
+    assert origins[-1] == start
+    for horizon in range(config.horizon_min, config.horizon_max + 1):
+        assert not splits.admissible_origins(origins[-1:], config, horizon).any()
 
 
 def test_the_purge_gap_is_applied_between_folds(config):

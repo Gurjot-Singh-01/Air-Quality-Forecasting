@@ -68,19 +68,40 @@ def test_the_p4_commands_are_implemented_not_stubs(run_cli):
         assert "not implemented yet" not in result.stderr
 
 
-def test_forecast_prints_ist_timestamps_and_the_stale_data_statement(run_cli):
-    result = run_cli("forecast")
+def test_forecast_prints_ist_timestamps_and_the_stale_data_statement(run_cli, synthetic_project):
+    """Runs on synthetic data, so it works on a fresh checkout as well as here.
+
+    ``synthetic_project`` is a configuration whose paths point at a small synthetic
+    interim layer; without it this test would be measuring the owner's git-ignored
+    ``data/interim`` and would fail in CI.
+    """
+    result = run_cli("--config", str(synthetic_project), "forecast")
     assert result.returncode == 0, result.stderr
     assert "forecast origin" in result.stdout
     assert "IST" in result.stdout
+    # The synthetic record ends 2023-01-30 23:30 UTC = 2023-01-31 05:00 IST, which
+    # proves the command read the synthetic layer rather than some stale output.
+    assert "2023-01-31" in result.stdout
     assert "not a live service" in result.stdout
     assert "without warranty" in result.stdout
 
 
-def test_evaluate_prints_the_report_it_wrote(run_cli):
-    result = run_cli("evaluate", "--no-smoke")
+def test_evaluate_prints_the_report_it_wrote(run_cli, evaluate_project, project_root, cleaned_layer):
+    """Needs the cleaned layer: five walk-forward folds need a year of history.
+
+    The report is written to a scratch directory, not to the repository: a test that
+    rewrites ``reports/baselines/evaluation_validation.md`` silently deletes whatever
+    the report says, ridge section and all.
+    """
+    committed = project_root / "reports" / "baselines" / "evaluation_validation.md"
+    before = committed.read_bytes() if committed.is_file() else None
+
+    result = run_cli("--config", str(evaluate_project), "evaluate", "--no-smoke")
+
     assert result.returncode == 0, result.stderr
     assert "evaluation_validation.md" in result.stdout
+    assert str(project_root / ".pytest_cache") in result.stdout
+    assert (committed.read_bytes() if committed.is_file() else None) == before
 
 
 def test_collect_air_is_implemented_not_a_stub(run_cli):

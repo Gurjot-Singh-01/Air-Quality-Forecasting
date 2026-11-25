@@ -60,10 +60,6 @@ FIGURE_NAME = "08_horizon_profile.png"
 MIN_DAY_HOURS = 18
 
 
-class EvaluationError(ValueError):
-    """The evaluation was asked for something it cannot compute honestly."""
-
-
 # --------------------------------------------------------------------------
 # point metrics
 # --------------------------------------------------------------------------
@@ -536,6 +532,27 @@ def _cell(value: object, digits: int) -> str:
     return str(value)
 
 
+def _renumber(sections: list[str]) -> list[str]:
+    """Number the report's ``## `` headings from one, in order of appearance.
+
+    The smoke-test section is written only with ``include_smoke``, so hard-coded
+    numbers left a gap: the committed report ran 1..7 and then 9. The writer decides
+    what goes in the report; this pass decides what each part is called, so the
+    numbering is contiguous whether or not a section is present.
+    """
+    numbered: list[str] = []
+    total = 0
+    for line in sections:
+        if not line.startswith("## "):
+            numbered.append(line)
+            continue
+        total += 1
+        title = line[3:]
+        _, separator, rest = title.partition(". ")
+        numbered.append(f"## {total}. {rest}" if separator else f"## {total}. {title}")
+    return numbered
+
+
 def _table(frame: pd.DataFrame, digits: int = 2, index_name: str = "") -> str:
     headers = ([index_name] if index_name else []) + [str(column) for column in frame.columns]
     lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
@@ -788,7 +805,7 @@ def run(config: Config | None = None, *, output_dir: Path | None = None,
     )
 
     destination = report_dir / REPORT_NAME
-    destination.write_text("\n".join(sections), encoding="utf-8", newline="\n")
+    destination.write_text("\n".join(_renumber(sections)), encoding="utf-8", newline="\n")
 
     numbers = {
         "station": station,

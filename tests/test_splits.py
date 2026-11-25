@@ -41,24 +41,27 @@ def test_the_admissible_mask_is_the_rule_written_out(config):
     assert mask.tolist() == [True, True, False, False, False]
 
 
-def test_no_training_target_falls_inside_the_test_window(config):
+def test_no_training_target_falls_inside_the_test_window(config, training_origin_grid):
     """The acceptance criterion: zero contaminated (origin, horizon) pairs.
 
-    Counted on the real grid at this station for all 24 horizons: every admissible
-    origin's target is before the window, and every excluded origin is excluded
-    precisely because its target is not.
+    Counted for all 24 horizons on the hourly grid the configuration defines, not
+    on the owner's cleaned series: ``data/`` is git-ignored, and a leakage test
+    that skips on a fresh checkout protects nobody. The rule under test is
+    ``origin + horizon < boundary``, a function of the configuration and the origin
+    index, so the constructed index proves the same thing -- and this test runs in
+    CI, where it matters.
     """
-    from airquality import clean
-
-    series = clean.read_interim_series(config, "site_113", "PM2.5")
-    origins = pd.DatetimeIndex(series["timestamp_utc"])
+    origins = training_origin_grid
     start, _ = guard.test_window_bounds(config)
+    assert origins[-1] == start  # the boundary hour is in the index, and must fail
     contaminated = 0
     for horizon in range(config.horizon_min, config.horizon_max + 1):
         admissible = splits.admissible_origins(origins, config, horizon)
         targets = origins + pd.Timedelta(hours=horizon)
         assert bool((targets[admissible] < start).all())
         contaminated += int((targets[~admissible] < start).sum())
+        # The mask must separate the two sides, not accept or reject everything.
+        assert 0 < int(admissible.sum()) < len(origins)
     assert contaminated == 0
 
 
@@ -90,7 +93,7 @@ def test_the_purge_gap_is_applied_between_folds(config):
 # --------------------------------------------------------------------------
 # the registry
 # --------------------------------------------------------------------------
-def test_the_split_registry_is_stable(tmp_path, config):
+def test_the_split_registry_is_stable(tmp_path, config, cleaned_layer):
     first = splits.write_registry(config, path=tmp_path / "one.json")
     second = splits.write_registry(config, path=tmp_path / "two.json")
     assert first.read_bytes() == second.read_bytes()
@@ -118,7 +121,7 @@ def test_the_registry_lives_at_a_committed_path(config, project_root):
         assert not relative.startswith(rule), f"{relative} is covered by {rule!r}"
 
 
-def test_a_modified_registry_is_detected(tmp_path, config):
+def test_a_modified_registry_is_detected(tmp_path, config, cleaned_layer):
     path = splits.write_registry(config, path=tmp_path / "splits.json")
     payload = json.loads(path.read_text(encoding="utf-8"))
     payload["folds"][0]["val_start_utc"] = "2022-01-01T00:00:00+00:00"
@@ -137,7 +140,9 @@ def test_folds_that_drifted_from_the_registry_are_rejected(config):
         splits.assert_folds_match(drifted, splits.walk_forward_folds(config))
 
 
-def test_the_registry_records_the_row_counts_and_the_test_boundary(tmp_path, config):
+def test_the_registry_records_the_row_counts_and_the_test_boundary(
+    tmp_path, config, cleaned_layer
+):
     payload = json.loads(
         splits.write_registry(config, path=tmp_path / "splits.json").read_text(encoding="utf-8")
     )

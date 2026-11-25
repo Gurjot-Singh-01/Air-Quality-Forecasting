@@ -222,6 +222,18 @@ Pooled MAE over all 24 horizons by season of the **target** hour. A pooled annua
 | pre_monsoon | 43,255 | 70.45 | 95.03 |
 | winter | 48,327 | 81.80 | 106.67 |
 
+## 8. Ridge on W0 -- a smoke test, not a benchmark
+
+Untuned ridge on the W0 block, fitted on each fold's training window. Its only job is to prove the feature matrix is finite, the target is aligned and a fit runs end to end. **It is not a benchmark result**: P5 owns the model comparison and nothing here was tuned.
+
+| horizon (h) | rows | mae | rmse | r2 | skill_vs_persistence |
+|---|---|---|---|---|---|
+| 1 | 6,837 | 19.49 | 29.51 | 0.89 | 0.56 |
+| 3 | 6,705 | 30.67 | 46.49 | 0.72 | 0.42 |
+| 6 | 6,636 | 35.74 | 53.95 | 0.61 | 0.45 |
+| 12 | 6,644 | 37.31 | 55.16 | 0.59 | 0.48 |
+| 24 | 6,585 | 38.63 | 58.67 | 0.56 | 0.31 |
+
 ## 9. What this does not answer
 
 The central question -- how much of tomorrow's PM2.5 comes from pollution history alone, and what weather forecasts add beyond that -- is answered by the W0/W1/W2 ablation on the frozen test set in P6. Here there is no W1 feature block in any of the three baselines: they are the reference the tier comparison will be measured against. Any test-window number in this report would also be a P7 leak, and there is none.
