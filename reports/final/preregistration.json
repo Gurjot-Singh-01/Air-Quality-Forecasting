@@ -1,0 +1,137 @@
+{
+ "artifact": {
+  "checksum": "SHA-256 recorded in the final report and verified on load",
+  "format": "JSON: per-horizon columns, standardiser mean/scale, ridge coefficients, intercept, feature plan and parameters",
+  "path": "data/app/final_model.json"
+ },
+ "bootstrap": {
+  "block_hours": 24,
+  "resamples": 1000,
+  "seed": 42,
+  "statistic": "paired block bootstrap of the MAE difference on the shared row set; positive means the right-hand arm has the lower MAE"
+ },
+ "candidate": {
+  "family": "ridge",
+  "feature_policy": "long lags kept (lag_168 and the 168-hour windows)",
+  "model": "ridge",
+  "nomination_ranking": [
+   {
+    "candidate": "ridge",
+    "horizons": [
+     12,
+     24
+    ],
+    "mean_mae": 37.442849552687996,
+    "mean_skill": 0.41255416133855266,
+    "rows": 13229
+   },
+   {
+    "candidate": "hist_gradient_boosting",
+    "horizons": [
+     12,
+     24
+    ],
+    "mean_mae": 37.418480690112,
+    "mean_skill": 0.4050209898372665,
+    "rows": 13229
+   }
+  ],
+  "nomination_rule": "highest mean skill against persistence at h = 12 and h = 24, on the rows every tuned arm scored; lower mean MAE breaks a tie",
+  "parameters": {
+   "long": {
+    "alpha": 10.0
+   },
+   "short": {
+    "alpha": 10.0
+   }
+  },
+  "strategy": "A",
+  "tier": "W1",
+  "train_start": "2015-01-01",
+  "training_rule": "one training period: every origin from train_start whose target at the horizon is strictly before the frozen window (the 192 h purge reading, applied per horizon)"
+ },
+ "diagnostics": [
+  {
+   "arms": [
+    "W0",
+    "W1"
+   ],
+   "name": "tier replication",
+   "purpose": "pre-registered and unconditional: does the validation-fold tier answer replicate on a complete winter? It cannot change the nomination."
+  },
+  {
+   "arm": "W2-diagnostic",
+   "lead_hours": 11,
+   "name": "W2 diagnostic",
+   "purpose": "archived forecast against W1, inside its lead only"
+  }
+ ],
+ "frozen_window": {
+  "end_utc": "2024-08-31T18:30:00+00:00",
+  "local_dates": "2023-09-01 -> 2024-08-31",
+  "start_utc": "2023-08-31T18:30:00+00:00"
+ },
+ "horizons": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24
+ ],
+ "intervals": {
+  "block_hours": 24,
+  "calibration": "the last 90 days of the final training period, per horizon; the fit sees only what precedes the calibration slice",
+  "levels": [
+   0.8,
+   0.9,
+   0.95
+  ],
+  "methods": [
+   "block conformal",
+   "iid split conformal"
+  ]
+ },
+ "metrics": [
+  "MAE, RMSE, bias (mean(y - yhat)), R^2 and skill vs persistence, per horizon and for the short (1-12 h) and long (13-24 h) groups",
+  "the 24-hour-mean exceedance event (24-h mean > threshold): precision, recall, F1 and the confusion counts",
+  "exceedance days: a local day whose own daily mean exceeds the threshold, counted from days with at least 18 of 24 hours present",
+  "per-season MAE, RMSE and bias for all four configured seasons",
+  "empirical conformal coverage at 80, 90 and 95 percent against nominal, per horizon group and per season, for the block method with the i.i.d. method beside it",
+  "mean interval widths per level, group and season",
+  "the W0 vs W1 tier difference on identical rows, with a block-bootstrap interval, at h = 12, h = 24, pooled over 1-24 h and over the winter rows",
+  "the W2-diagnostic vs W1 difference inside the archived lead, with its interval",
+  "the hist_gradient_boosting sensitivity arm's MAE and skill against the candidate's"
+ ],
+ "phase": "P7",
+ "references": [
+  "persistence",
+  "seasonal_persistence",
+  "climatology"
+ ],
+ "sensitivity_arm": {
+  "model": "hist_gradient_boosting",
+  "role": "sensitivity check, never a candidate (Gate 2 condition 2)"
+ },
+ "sha256": "936268883265c392281b4897e25cff4c30e136b62daabb0fc4c2d286f857ce4e",
+ "stale_history_policy": "A row is scored only when every configured lag and window is present. A scored row therefore has a complete previous week; a stale row is declined, never imputed.",
+ "statement": "Written before the first frozen-test-window row was read. Every model, parameter, feature policy, tier and metric that the final report states is on this list. No tuning, selection or re-fitting happens after a test number is seen."
+}

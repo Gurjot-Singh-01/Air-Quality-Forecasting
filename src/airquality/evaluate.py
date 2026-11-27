@@ -98,6 +98,20 @@ def _points(group: pd.DataFrame) -> dict[str, float]:
         "r2": _r2(actual, predicted),
         # Skill is defined against persistence on exactly these rows:
         # 1 - MSE(model) / MSE(persistence); positive beats persistence.
+        #
+        # **Which persistence** matters, and it is not the same one in every table.
+        # ``y_origin`` is the persistence value carried forward from the newest
+        # observation *this arm* was allowed to see:
+        #
+        # * the learned arms get ``lag_1`` -- the value one hour before the origin,
+        #   because that is the freshest feature in their design;
+        # * the baseline arms get the origin hour's own value.
+        #
+        # So a learned arm's skill answers "given the information the model had, how
+        # much better is it than carrying that value forward", while the MAE columns
+        # are compared against the *stronger* baseline in the table (the origin
+        # hour's value). The two do not reconcile by arithmetic, and the reports say
+        # so where they quote a skill: docs/evaluation_report.md section 2.1.
         "skill_vs_persistence": _skill(mse, persistence_mse),
     }
 
@@ -107,6 +121,7 @@ def score(
     *,
     config: Config | None = None,
     column: str = "origin_utc",
+    final_test: bool = False,
 ) -> pd.DataFrame:
     """Per-horizon MAE, RMSE, bias, R^2 and skill against persistence, per model.
 
@@ -114,9 +129,20 @@ def score(
     (1 - SSE/SST), and ``skill_vs_persistence`` is 1 - MSE/MSE_persistence. Both are
     defined here because "skill" is used loosely in the literature and a number
     without its definition is not a result.
+
+    ``final_test=True`` is the P7 path: the guard then asserts that every row lies
+    **inside** the frozen window (and that its target does too) instead of refusing
+    test-window rows. It is a named argument with no default-on behaviour, and the
+    ordinary call raises exactly as before -- so no other phase can reach the frozen
+    window by forgetting to set something.
     """
     config = config or load_config()
-    guard.assert_no_test_window(predictions, column=column, config=config)
+    if final_test:
+        guard.assert_final_test_window(predictions, column=column, config=config)
+        if "target_utc" in predictions.columns:
+            guard.assert_final_test_window(predictions, column="target_utc", config=config)
+    else:
+        guard.assert_no_test_window(predictions, column=column, config=config)
     usable = predictions.loc[predictions["y"].notna() & predictions["yhat"].notna()]
     if usable.empty:
         return pd.DataFrame(

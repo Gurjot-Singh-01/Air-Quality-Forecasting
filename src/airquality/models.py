@@ -215,6 +215,13 @@ def prediction_frame(
             "target_utc": pd.DatetimeIndex(rows[features.TARGET_TIME_COLUMN]),
             "horizon": np.asarray(values, dtype="int16"),
             "model": model,
+            # ``y_origin`` is the persistence value this arm is measured against: the
+            # newest observation the model was allowed to see. For a learned arm that
+            # is ``lag_1`` -- the value one hour before the origin, because that is
+            # the freshest feature in its design. The baseline arms use the origin
+            # hour's own value instead (see airquality.baselines.predictions), so a
+            # learned arm's skill and the tables' persistence row are two different
+            # baselines: docs/evaluation_report.md section 2.1 says so explicitly.
             "y_origin": rows["lag_1"].to_numpy(dtype="float64"),
             "y": rows[features.TARGET_COLUMN].to_numpy(dtype="float64"),
             "yhat": np.asarray(yhat, dtype="float64"),

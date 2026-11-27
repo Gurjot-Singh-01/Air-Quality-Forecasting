@@ -42,6 +42,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import pandas as pd
 
 from airquality.config import Config, load_config
@@ -145,3 +146,115 @@ def training_statistic[T](
     """
     assert_no_test_window(frame, column=column, config=config)
     return statistic(frame)
+
+
+# --------------------------------------------------------------------------
+# P7: the explicit, audited final-test mode
+# --------------------------------------------------------------------------
+# The frozen window is read **exactly once** in this project, by P7, and this is the
+# only door. It is a separate pair of functions rather than a flag on the ordinary
+# ones on purpose: a boolean defaulting to False on the guard every other phase
+# calls would be one careless argument away from scoring the test set by accident,
+# and a reader of the diff would have no reason to look twice. Here the call site
+# has to name the mode, and the mode refuses any window that is not the configured
+# one -- so a caller cannot widen it, shift it or pass a "roughly the same" range.
+FINAL_TEST_MODE = (
+    "P7 final-test mode: the configured frozen window, read once, through "
+    "guard.final_test_frame() / guard.assert_final_test_window()."
+)
+
+
+class FinalTestWindowError(ValueError):
+    """The final-test mode was asked for a window that is not the frozen one."""
+
+
+def final_test_bounds(
+    config: Config | None = None,
+    *,
+    window: tuple[object, object] | None = None,
+) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """The frozen window, or raise if ``window`` is anything other than it.
+
+    ``window`` exists so that the refusal is testable and so that a reader of the
+    calling code can see which bounds it believes it is using. It is not an
+    override: it must equal :func:`test_window_bounds` exactly, in UTC, or the call
+    fails. Naive timestamps are refused rather than localised, because guessing the
+    zone is the bug the guard exists to prevent.
+    """
+    start, end = test_window_bounds(config)
+    if window is None:
+        return start, end
+    given_start = pd.Timestamp(window[0])
+    given_end = pd.Timestamp(window[1])
+    for label, stamp in (("start", given_start), ("end", given_end)):
+        if stamp.tzinfo is None:
+            raise FinalTestWindowError(
+                f"the final-test {label} {stamp.isoformat()} is timezone-naive: the "
+                "frozen window is aware UTC and a naive bound cannot be compared "
+                "without assuming a zone"
+            )
+    given_start = given_start.tz_convert("UTC")
+    given_end = given_end.tz_convert("UTC")
+    if given_start != start or given_end != end:
+        raise FinalTestWindowError(
+            "the final-test mode may only read the configured frozen window "
+            f"[{start.isoformat()}, {end.isoformat()}); it was handed "
+            f"[{given_start.isoformat()}, {given_end.isoformat()}). Shifted, widened or "
+            "narrowed windows are refused: a partial window is not the pre-registered "
+            "evaluation."
+        )
+    return start, end
+
+
+def final_test_frame(
+    frame: pd.DataFrame,
+    *,
+    column: str = DEFAULT_COLUMN,
+    config: Config | None = None,
+    window: tuple[object, object] | None = None,
+) -> pd.DataFrame:
+    """Rows of ``frame`` inside the frozen window. **P7 only.**
+
+    A copy, and a loud failure on an empty result: a final evaluation that silently
+    scored nothing is worse than one that did not run.
+    """
+    if column not in frame.columns:
+        raise KeyError(f"{column} is not in the frame: {list(frame.columns)}")
+    start, end = final_test_bounds(config, window=window)
+    stamps = _aware(frame[column], column)
+    inside = np.asarray((stamps >= start) & (stamps < end))
+    if not bool(inside.any()):
+        raise FinalTestWindowError(
+            f"no row of {len(frame)} lies inside the frozen window "
+            f"[{start.isoformat()}, {end.isoformat()})"
+        )
+    return frame.loc[inside].copy()
+
+
+def assert_final_test_window(
+    frame: pd.DataFrame,
+    *,
+    column: str = DEFAULT_COLUMN,
+    config: Config | None = None,
+    window: tuple[object, object] | None = None,
+) -> None:
+    """Raise unless **every** row lies inside the configured frozen window.
+
+    The complement of :func:`assert_no_test_window`: a frame handed to the P7 metric
+    path must be entirely test-window data, so a training row leaking in is the bug
+    this catches. Together the two assertions say "this is training" or "this is the
+    frozen window" and leave no unnamed middle.
+    """
+    if column not in frame.columns:
+        raise KeyError(f"{column} is not in the frame: {list(frame.columns)}")
+    start, end = final_test_bounds(config, window=window)
+    stamps = _aware(frame[column], column)
+    outside = np.asarray((stamps < start) | (stamps >= end))
+    if bool(outside.any()):
+        first = stamps[outside].min() if (stamps[outside] < start).any() else stamps[outside].max()
+        raise FinalTestWindowError(
+            f"{int(outside.sum())} row(s) of {len(frame)} lie outside the frozen window "
+            f"[{start.isoformat()}, {end.isoformat()}) "
+            f"(first at {first.isoformat()}). The final-test path scores the frozen "
+            "window and nothing else."
+        )

@@ -208,6 +208,15 @@ def build_parser() -> argparse.ArgumentParser:
         description="tune, importance, errors, ablate, intervals, bootstrap, then the Gate 2 "
         "nomination. Each stage also has its own command.",
     )
+    subparsers.add_parser(
+        "final",
+        help="P7: the single final evaluation on the frozen test window",
+        description="Write the pre-registered list first, then read the frozen window once "
+        "through guard.final_test_frame: the nominated model, its three references, the "
+        "boosting sensitivity arm, the tier replication with a block-bootstrap interval, "
+        "conformal coverage, and the frozen artefact. Writes "
+        "reports/final/final_evaluation.md and data/app/final_model.json.",
+    )
     return parser
 
 
@@ -253,6 +262,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command in P6_COMMANDS:
         return _run_p6_command(args, config)
+
+    if args.command == "final":
+        return _run_final_command(config)
 
     parser.print_help()
     return EXIT_BAD_INPUT
@@ -443,6 +455,21 @@ def _run_p6_command(args: argparse.Namespace, config: Config) -> int:
         print(f"wrote {module.candidate_report(config)}")
         return EXIT_OK
     print(f"wrote {module.run(config)}")
+    return EXIT_OK
+
+
+def _run_final_command(config: Config) -> int:
+    """The P7 single final evaluation: one read of the frozen window."""
+    import logging
+
+    from airquality import final
+
+    # This phase is the project's one measurement on unseen data; a silent log would
+    # make a long run indistinguishable from a stuck one.
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    print(final.describe(config))
+    for path in final.run(config):
+        print(f"wrote {path}")
     return EXIT_OK
 
 
