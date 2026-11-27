@@ -87,7 +87,11 @@ RUN_NOTE = (
     "before any table was written. No number from the frozen window was printed or "
     "inspected before the pre-registered list was fixed, and no model, feature, "
     "parameter, arm or metric changed between attempts. This report is the single "
-    "evaluation those attempts produced."
+    "evaluation those attempts produced. One further invocation on 2026-11-27, after "
+    "this report had been committed, added one sentence naming the reference "
+    "persistence behind the skill column; it changed no number, no model, no arm and "
+    "no metric, and every figure below is identical to the one the first successful "
+    "invocation produced."
 )
 
 HOUR = pd.Timedelta(hours=1)
@@ -1107,6 +1111,51 @@ def _records(frame: pd.DataFrame) -> list[dict[str, Any]]:
     return frame.round(6).to_dict(orient="records") if not frame.empty else []
 
 
+def _skill_reference_note(metrics: pd.DataFrame, candidate: str) -> str:
+    """Name the reference behind the skill column, and show the gap it creates.
+
+    The project has two persistence baselines and they are not the same number.
+    The *learned arms'* reference is the newest observation the model was allowed to
+    see -- the value one hour before the origin (``lag_1``), the model's freshest
+    feature. The *reference row* printed in the report is the forecast an operator
+    gets from the origin hour itself, which is the stronger of the two. A reader who
+    recomputes skill from the printed row therefore lands on a different number than
+    the skill column, so the report says which is which and quotes the gap.
+    """
+    model_rows = metrics.loc[metrics["model"] == candidate].set_index("horizon")
+    persistence_rows = metrics.loc[metrics["model"] == "persistence"].set_index("horizon")
+    shared = model_rows.index.intersection(persistence_rows.index)
+    if shared.empty:
+        return ""
+    recomputed = {
+        int(h): 1.0
+        - (float(model_rows.at[h, "rmse"]) ** 2) / (float(persistence_rows.at[h, "rmse"]) ** 2)
+        for h in shared
+    }
+    gaps = {
+        int(h): float(model_rows.at[h, "skill_vs_persistence"]) - recomputed[int(h)]
+        for h in shared
+    }
+    widest = max(gaps, key=lambda h: abs(gaps[h]))
+    mae_wins = sum(
+        1
+        for h in shared
+        if float(model_rows.at[h, "mae"]) < float(persistence_rows.at[h, "mae"])
+    )
+    return (
+        "The persistence in that formula is the model's own reference -- the newest "
+        "observation the model was allowed to see, the value **one hour before the "
+        "origin** (`lag_1`) -- and it is **not** the `persistence` reference row printed "
+        "below, which is the stronger forecast an operator gets from the origin hour "
+        "itself. Recomputing skill from that printed row therefore lands on a "
+        f"different number (at h = {widest}: {recomputed[widest]:.3f} against the "
+        f"reported {float(model_rows.at[widest, 'skill_vs_persistence']):.3f}). The model "
+        f"still beats that stronger row on MAE at {mae_wins} of {len(shared)} horizons, "
+        "so no conclusion rests on the choice. `docs/evaluation_report.md` section 2.1 "
+        "gives the full reconciliation."
+    )
+
+
 # --------------------------------------------------------------------------
 # the report
 # --------------------------------------------------------------------------
@@ -1143,6 +1192,7 @@ def _report(
     total_rows = int(coverage.loc[coverage["season"] == "ALL", "grid_hours"].iloc[0])
     observed_rows = int(coverage.loc[coverage["season"] == "ALL", "observed_hours"].iloc[0])
     missing_share = 100.0 * (1.0 - observed_rows / total_rows) if total_rows else float("nan")
+    skill_note = _skill_reference_note(metrics, candidate)
 
     lines: list[str] = [
         "# Final evaluation on the frozen test window",
@@ -1215,6 +1265,8 @@ def _report(
             "(origin, horizon) pairs** over 24 horizons. Skill is "
             "`1 - MSE(model) / MSE(persistence)` on those rows; bias is `mean(y - yhat)`, "
             "so a positive bias under-forecasts the peak.",
+            "",
+            skill_note,
             "",
             f"Training rows for `{candidate}`, summed over the 24 horizon fits: "
             f"**{int(train_counts['train_rows'].sum()):,}** "

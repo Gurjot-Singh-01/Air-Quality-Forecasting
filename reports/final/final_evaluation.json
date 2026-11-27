@@ -4,7 +4,7 @@
   "entries": 24,
   "path": "data/app/final_model.json",
   "sha256": "ec6ec5ab988e4599e625bf918db889841e28bafdc8516775a55707fac2ffa91f",
-  "training_rows": "1225866"
+  "training_rows": 1225866
  },
  "candidate": "ridge",
  "coverage": [
@@ -4469,7 +4469,7 @@
   "stale_history_policy": "A row is scored only when every configured lag and window is present. A scored row therefore has a complete previous week; a stale row is declined, never imputed.",
   "statement": "Written before the first frozen-test-window row was read. Every model, parameter, feature policy, tier and metric that the final report states is on this list. No tuning, selection or re-fitting happens after a test number is seen."
  },
- "runs": "the pipeline was invoked on 2026-11-27 more than once, because defects in the artefact and report writers stopped earlier attempts after the evaluation but before any table was written. No number from the frozen window was printed or inspected before the pre-registered list was fixed, and no model, feature, parameter, arm or metric changed between attempts. This report is the single evaluation those attempts produced.",
+ "runs": "the pipeline was invoked on 2026-11-27 more than once, because defects in the artefact and report writers stopped earlier attempts after the evaluation but before any table was written. No number from the frozen window was printed or inspected before the pre-registered list was fixed, and no model, feature, parameter, arm or metric changed between attempts. This report is the single evaluation those attempts produced. One further invocation on 2026-11-27, after this report had been committed, added one sentence naming the reference persistence behind the skill column; it changed no number, no model, no arm and no metric, and every figure below is identical to the one the first successful invocation produced.",
  "seasonal": [
   {
    "bias": 16.1654,
