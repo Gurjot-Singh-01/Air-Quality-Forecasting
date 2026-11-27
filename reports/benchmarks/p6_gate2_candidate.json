@@ -1,0 +1,332 @@
+{
+ "candidate": "ridge",
+ "drop_long_lags": false,
+ "event_h24": [
+  {
+   "actual_rate": 0.6386,
+   "f1": 0.9307,
+   "fn": 106,
+   "fp": 255,
+   "horizon": 24,
+   "model": "ridge (A, tuned)",
+   "precision": 0.9048,
+   "predicted_rate": 0.6762,
+   "recall": 0.9581,
+   "rows": 3962,
+   "tn": 1177,
+   "tp": 2424
+  }
+ ],
+ "family": "ridge",
+ "inner_validation_days": 90,
+ "loses_to_persistence_at": [],
+ "nomination": {
+  "candidate": "ridge",
+  "common_rows": 159283,
+  "ranking": [
+   {
+    "candidate": "ridge",
+    "horizons": [
+     12,
+     24
+    ],
+    "mean_mae": 37.442849552687996,
+    "mean_skill": 0.41255416133855266,
+    "rows": 13229
+   },
+   {
+    "candidate": "hist_gradient_boosting",
+    "horizons": [
+     12,
+     24
+    ],
+    "mean_mae": 37.418480690112,
+    "mean_skill": 0.4050209898372665,
+    "rows": 13229
+   }
+  ],
+  "rule": "highest mean skill against persistence at h = 12 and h = 24, on the rows every tuned arm scored; lower mean MAE breaks a tie"
+ },
+ "params": {
+  "long": {
+   "alpha": 10.0
+  },
+  "short": {
+   "alpha": 10.0
+  }
+ },
+ "per_horizon": [
+  {
+   "bias": 0.8585,
+   "horizon": 1,
+   "mae": 19.5141,
+   "model": "ridge (A, tuned)",
+   "r2": 0.8872,
+   "rmse": 29.5176,
+   "rows": 6837,
+   "skill_vs_persistence": 0.5582
+  },
+  {
+   "bias": 1.5376,
+   "horizon": 2,
+   "mae": 26.8353,
+   "model": "ridge (A, tuned)",
+   "r2": 0.7856,
+   "rmse": 40.6579,
+   "rows": 6745,
+   "skill_vs_persistence": 0.4229
+  },
+  {
+   "bias": 1.596,
+   "horizon": 3,
+   "mae": 30.6569,
+   "model": "ridge (A, tuned)",
+   "r2": 0.7195,
+   "rmse": 46.2791,
+   "rows": 6705,
+   "skill_vs_persistence": 0.4244
+  },
+  {
+   "bias": 1.5535,
+   "horizon": 4,
+   "mae": 33.2056,
+   "model": "ridge (A, tuned)",
+   "r2": 0.6709,
+   "rmse": 49.973,
+   "rows": 6673,
+   "skill_vs_persistence": 0.4363
+  },
+  {
+   "bias": 1.4366,
+   "horizon": 5,
+   "mae": 34.6999,
+   "model": "ridge (A, tuned)",
+   "r2": 0.6371,
+   "rmse": 52.1246,
+   "rows": 6651,
+   "skill_vs_persistence": 0.4442
+  },
+  {
+   "bias": 1.3562,
+   "horizon": 6,
+   "mae": 35.667,
+   "model": "ridge (A, tuned)",
+   "r2": 0.6157,
+   "rmse": 53.6408,
+   "rows": 6636,
+   "skill_vs_persistence": 0.4588
+  },
+  {
+   "bias": 1.1299,
+   "horizon": 7,
+   "mae": 36.2004,
+   "model": "ridge (A, tuned)",
+   "r2": 0.6023,
+   "rmse": 54.2385,
+   "rows": 6633,
+   "skill_vs_persistence": 0.4614
+  },
+  {
+   "bias": 1.1088,
+   "horizon": 8,
+   "mae": 36.4073,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5938,
+   "rmse": 54.3685,
+   "rows": 6637,
+   "skill_vs_persistence": 0.456
+  },
+  {
+   "bias": 1.0868,
+   "horizon": 9,
+   "mae": 36.6314,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5874,
+   "rmse": 54.9389,
+   "rows": 6640,
+   "skill_vs_persistence": 0.4535
+  },
+  {
+   "bias": 0.7085,
+   "horizon": 10,
+   "mae": 37.0111,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5871,
+   "rmse": 54.7301,
+   "rows": 6633,
+   "skill_vs_persistence": 0.4642
+  },
+  {
+   "bias": 0.6476,
+   "horizon": 11,
+   "mae": 36.9558,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5962,
+   "rmse": 54.1635,
+   "rows": 6653,
+   "skill_vs_persistence": 0.4814
+  },
+  {
+   "bias": 0.8716,
+   "horizon": 12,
+   "mae": 36.6916,
+   "model": "ridge (A, tuned)",
+   "r2": 0.6001,
+   "rmse": 54.2362,
+   "rows": 6644,
+   "skill_vs_persistence": 0.4968
+  },
+  {
+   "bias": 0.9981,
+   "horizon": 13,
+   "mae": 36.9676,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5912,
+   "rmse": 55.0657,
+   "rows": 6621,
+   "skill_vs_persistence": 0.4992
+  },
+  {
+   "bias": 1.3366,
+   "horizon": 14,
+   "mae": 36.8704,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5852,
+   "rmse": 55.1443,
+   "rows": 6610,
+   "skill_vs_persistence": 0.5032
+  },
+  {
+   "bias": 1.5301,
+   "horizon": 15,
+   "mae": 37.1519,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5695,
+   "rmse": 56.1432,
+   "rows": 6594,
+   "skill_vs_persistence": 0.499
+  },
+  {
+   "bias": 1.3705,
+   "horizon": 16,
+   "mae": 37.3303,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5638,
+   "rmse": 56.447,
+   "rows": 6604,
+   "skill_vs_persistence": 0.4946
+  },
+  {
+   "bias": 1.1541,
+   "horizon": 17,
+   "mae": 37.2104,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5662,
+   "rmse": 56.3125,
+   "rows": 6603,
+   "skill_vs_persistence": 0.4831
+  },
+  {
+   "bias": 1.5393,
+   "horizon": 18,
+   "mae": 37.1785,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5711,
+   "rmse": 56.2544,
+   "rows": 6602,
+   "skill_vs_persistence": 0.4634
+  },
+  {
+   "bias": 1.4186,
+   "horizon": 19,
+   "mae": 37.3187,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5679,
+   "rmse": 56.5949,
+   "rows": 6590,
+   "skill_vs_persistence": 0.4251
+  },
+  {
+   "bias": 1.0637,
+   "horizon": 20,
+   "mae": 37.2937,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5705,
+   "rmse": 56.3991,
+   "rows": 6583,
+   "skill_vs_persistence": 0.3843
+  },
+  {
+   "bias": 0.7289,
+   "horizon": 21,
+   "mae": 37.8468,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5634,
+   "rmse": 57.1736,
+   "rows": 6591,
+   "skill_vs_persistence": 0.3394
+  },
+  {
+   "bias": 0.2173,
+   "horizon": 22,
+   "mae": 37.9319,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5661,
+   "rmse": 57.1461,
+   "rows": 6606,
+   "skill_vs_persistence": 0.3113
+  },
+  {
+   "bias": 0.3219,
+   "horizon": 23,
+   "mae": 37.9205,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5714,
+   "rmse": 57.2728,
+   "rows": 6607,
+   "skill_vs_persistence": 0.3029
+  },
+  {
+   "bias": 0.5445,
+   "horizon": 24,
+   "mae": 38.1941,
+   "model": "ridge (A, tuned)",
+   "r2": 0.5742,
+   "rmse": 57.7956,
+   "rows": 6585,
+   "skill_vs_persistence": 0.3284
+  }
+ ],
+ "policy_reason": "permutation importance shows the weekly-cycle columns are used (largest 1.01 ug/m3 of MAE, rank 8)",
+ "rows": {
+  "h12": {
+   "bias": 0.871570101065491,
+   "mae": 36.691571279424004,
+   "r2": 0.6001203308460835,
+   "rmse": 54.23615130900372,
+   "rows": 6644,
+   "skill": 0.4967537201686175
+  },
+  "h24": {
+   "bias": 0.5444882355577455,
+   "mae": 38.19412782595199,
+   "r2": 0.5741877113583471,
+   "rmse": 57.795642654030495,
+   "rows": 6585,
+   "skill": 0.3283546025084878
+  }
+ },
+ "strategy": "A",
+ "tier": "W1",
+ "winter": [
+  {
+   "bias": 4.451,
+   "folds": "3",
+   "mae": 50.3389,
+   "model": "ridge (A, tuned)",
+   "rmse": 67.9993,
+   "rows": 39241,
+   "season": "winter"
+  }
+ ]
+}

@@ -119,6 +119,64 @@ def test_w2_features_exist_only_inside_the_lead(synthetic_layer):
     assert not [name for name in built.columns if name.startswith("w2_")]
 
 
+def test_w2_columns_come_from_the_archive_not_from_future_observations(synthetic_layer):
+    """Catches a W2 block built from the future *measurements* instead of the forecast.
+
+    A W2 column may read ``t + h`` -- that is what a forecast is -- but it must read
+    the archived forecast for that hour, not the station's own reading of it. The
+    corruption test is the sharp version: replacing every air value after the origin
+    with 5000 must leave the W2 block untouched, while the target changes.
+    """
+    config = synthetic_layer
+    frame = clean.read_interim_series(config, "site_113", "PM2.5")
+    cut = 400
+    base = features.build_features(frame, horizon=3, tier="W2", config=config)
+    w2 = [name for name in base.columns if name.startswith("w2_")]
+    assert w2, "W2 at h=3 is inside the measured 5 h lead, so the block must exist"
+
+    corrupted = frame.copy()
+    corrupted.loc[cut + 1 :, "value"] = 5000.0
+    altered = features.build_features(corrupted, horizon=3, tier="W2", config=config)
+    assert base.loc[cut, features.TARGET_COLUMN] != altered.loc[cut, features.TARGET_COLUMN]
+    pd.testing.assert_series_equal(base.loc[cut, w2], altered.loc[cut, w2], check_names=False)
+
+    # And the value really is the archived forecast for the target hour.
+    target = base.loc[cut, features.TARGET_TIME_COLUMN]
+    weather = clean.read_interim_weather(config, "forecast_model").set_index("timestamp_utc")
+    mapped = clean.map_air_to_weather_hour(pd.Series([target])).iloc[0]
+    assert base.loc[cut, "w2_temperature_2m"] == pytest.approx(
+        float(weather.loc[mapped, "temperature_2m"])
+    )
+
+
+def test_no_tier_ever_produces_a_w3_column(synthetic_layer):
+    """W3 is future reanalysis: it must not exist as a feature, at any horizon."""
+    config = synthetic_layer
+    for tier in features.TIER_IDS:
+        for horizon in range(config.horizon_min, config.horizon_max + 1):
+            plan = features.feature_plan(config, tier=tier, horizon=horizon)
+            assert not [name for name in plan.feature_columns if name.startswith("w3_")]
+    frame = clean.read_interim_series(config, "site_113", "PM2.5")
+    for tier in features.TIER_IDS:
+        built = features.build_features(frame, horizon=24, tier=tier, config=config)
+        assert not [name for name in built.columns if name.startswith("w3_")]
+
+
+def test_the_w2_block_is_present_inside_the_lead(synthetic_layer):
+    """The inverse of the empty-beyond-the-lead test: the block cannot vanish."""
+    config = synthetic_layer
+    from airquality import models
+
+    plan = features.feature_plan(config, tier="W2", horizon=5, w2_model="gfs_seamless")
+    expected = features.weather_value_columns(config.weather_variables, "w2")
+    assert plan.w2 == expected
+    frame = clean.read_interim_series(config, "site_113", "PM2.5")
+    built = features.build_features(frame, horizon=5, tier="W2", config=config)
+    present = [name for name in built.columns if name.startswith("w2_")]
+    assert present == list(expected)
+    assert models.finite_mask(built, present).any()
+
+
 def test_the_deployable_prediction_beyond_the_lead_is_the_w1_prediction_unchanged():
     """Catches a W2 framing that quietly reuses or imputes a W2 value past the lead."""
     origins = pd.date_range("2023-01-01 00:00", periods=2, freq="h", tz="UTC")

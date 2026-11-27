@@ -1,7 +1,7 @@
 """Command-line entry point: ``python -m airquality <command>``.
 
-P2 makes the collectors and the audits real. The modelling commands stay
-registered as stubs so the interface is stable before their phase lands.
+Every command here does real work: collect (P2), clean and audit (P3), split,
+feature, forecast and evaluate (P4), and benchmark (P5).
 """
 
 from __future__ import annotations
@@ -18,11 +18,6 @@ from airquality.config import (
     summary,
     validate_config,
 )
-
-#: Commands that are part of the interface but not implemented yet.
-PLANNED_COMMANDS = {
-    "train": "P5",
-}
 
 EXIT_OK = 0
 EXIT_INVALID = 1
@@ -143,9 +138,76 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="skip the ridge feature-pipeline smoke test",
     )
+    subparsers.add_parser(
+        "train",
+        help="run the P5 walk-forward benchmark and write the reports",
+        description="Fit every configured candidate under every horizon strategy on the "
+        "walk-forward validation folds, score them against persistence on identical "
+        "rows, and write reports/benchmarks/model_benchmark.md and .json plus "
+        "reports/figures/09_model_benchmark.png. Untuned by design: the P6 search is "
+        "`airquality tune`.",
+    )
 
-    for name, phase in PLANNED_COMMANDS.items():
-        subparsers.add_parser(name, help=f"planned for {phase}")
+    subparsers.add_parser(
+        "tune",
+        help="P6: search hyper-parameters inside each fold's training window",
+        description="Search the configured grid strictly inside each fold's training "
+        "window (the last `models.tuning.inner_validation_days` are the inner slice), fit "
+        "the tuned and untuned arms on identical rows, and write "
+        "reports/benchmarks/p6_tuning.md and .json plus reports/figures/10_tuning.png. "
+        "The validation block is never seen by the search.",
+    )
+    subparsers.add_parser(
+        "importance",
+        help="P6: permutation importance per tier and horizon group",
+        description="Measure permutation importance on the validation rows with the tuned "
+        "model and settle the long-lag switch. Writes "
+        "reports/benchmarks/p6_importance.md and reports/figures/11_feature_importance.png.",
+    )
+    subparsers.add_parser(
+        "errors",
+        help="P6: where the tuned model fails -- season, hour, regime, missingness",
+        description="Error analysis in ug/m3: per season, hour of day, concentration "
+        "regime, recent-history staleness, and the ten worst cases. Writes "
+        "reports/benchmarks/p6_error_analysis.md and reports/figures/12_error_analysis.png.",
+    )
+    subparsers.add_parser(
+        "ablate",
+        help="P6: the W0/W1/W2/W3 ablation on one row set and one training period",
+        description="Answer the project's central question: how much W1 adds over W0, and "
+        "how much the deployable W2 adds over W1, at h = 12 and h = 24. Writes "
+        "reports/benchmarks/p6_ablation.md and reports/figures/15_tier_ablation.png. W3 is "
+        "reported once, as a labelled upper bound, never as a feature.",
+    )
+    subparsers.add_parser(
+        "intervals",
+        help="P6: block conformal prediction intervals and their coverage",
+        description="Calibrate split-conformal intervals on the inside of each training "
+        "window with a 24-hour block nonconformity score, and report empirical coverage "
+        "against nominal at 80, 90 and 95 percent. Writes "
+        "reports/benchmarks/p6_intervals.md and reports/figures/13_intervals.png.",
+    )
+    subparsers.add_parser(
+        "bootstrap",
+        help="P6: a block bootstrap on the skill against persistence",
+        description="Resample blocks of origins to put an interval on the skill and the "
+        "MAE difference at h = 12 and h = 24, per horizon group and per season. Writes "
+        "reports/benchmarks/p6_bootstrap.md and reports/figures/14_skill_bootstrap.png.",
+    )
+    subparsers.add_parser(
+        "candidate",
+        help="P6: name the Gate 2 candidate with its numbers",
+        description="Write reports/benchmarks/p6_gate2_candidate.md: model, tier, strategy, "
+        "feature policy, tuned parameters, training period, MAE and skill at h = 12 and "
+        "h = 24, the event metric at h = 24, and the winter number with its one-fold "
+        "caveat.",
+    )
+    subparsers.add_parser(
+        "p6",
+        help="P6: run every stage in order and write the Gate 2 candidate",
+        description="tune, importance, errors, ablate, intervals, bootstrap, then the Gate 2 "
+        "nomination. Each stage also has its own command.",
+    )
     return parser
 
 
@@ -177,14 +239,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"configuration OK: {config.source_path}")
         return EXIT_OK
 
-    phase = PLANNED_COMMANDS.get(args.command)
-    if phase is not None:
-        print(
-            f"'{args.command}' is not implemented yet: it arrives in {phase}. "
-            "P1 builds the skeleton, config and I/O guards only."
-        )
-        return EXIT_NOT_IMPLEMENTED
-
     if args.command in {"collect-air", "collect-weather", "collect-openaq", "audit"}:
         return _run_p2_command(args, config)
 
@@ -193,6 +247,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command in {"splits", "build-features", "forecast", "evaluate"}:
         return _run_p4_command(args, config)
+
+    if args.command == "train":
+        return _run_p5_command(args, config)
+
+    if args.command in P6_COMMANDS:
+        return _run_p6_command(args, config)
 
     parser.print_help()
     return EXIT_BAD_INPUT
@@ -346,6 +406,59 @@ def _run_p4_command(args: argparse.Namespace, config: Config) -> int:
     from airquality import evaluate
 
     print(f"wrote {evaluate.run(config, include_smoke=not args.no_smoke)}")
+    return EXIT_OK
+
+
+#: The P6 commands and the module each one runs.
+P6_COMMANDS = {
+    "tune": "tuning",
+    "importance": "importance",
+    "errors": "error_analysis",
+    "ablate": "ablation",
+    "intervals": "intervals",
+    "bootstrap": "bootstrap",
+    "candidate": "p6",
+    "p6": "p6",
+}
+
+
+def _run_p6_command(args: argparse.Namespace, config: Config) -> int:
+    """Dispatch the P6 stages, keeping the imports lazy like every other phase."""
+    import logging
+
+    # A stage is minutes of fits; without this the log is silent until the report
+    # appears and there is no way to tell a slow run from a stuck one.
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
+    module_name = P6_COMMANDS[args.command]
+    module = __import__(f"airquality.{module_name}", fromlist=["run"])
+    print(module.describe(config))
+
+    if args.command == "p6":
+        for path in module.run(config):
+            print(f"wrote {path}")
+        return EXIT_OK
+    if args.command == "candidate":
+        print(f"wrote {module.candidate_report(config)}")
+        return EXIT_OK
+    print(f"wrote {module.run(config)}")
+    return EXIT_OK
+
+
+def _run_p5_command(args: argparse.Namespace, config: Config) -> int:
+    """Dispatch the P5 benchmark."""
+    import logging
+
+    from airquality import benchmark
+
+    # A full benchmark is tens of minutes of fits; without this the log is silent
+    # until the report appears and there is no way to tell where a run is.
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
+    print(benchmark.describe(config))
+    print(f"wrote {benchmark.run(config)}")
     return EXIT_OK
 
 

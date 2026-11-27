@@ -46,10 +46,13 @@ def test_missing_config_file_is_an_input_error(run_cli, tmp_path):
     assert "not found" in result.stderr
 
 
-def test_planned_command_says_which_phase_it_lands_in(run_cli):
-    result = run_cli("train")
-    assert result.returncode == 3
-    assert "P5" in result.stdout
+def test_the_p5_command_is_implemented_not_a_stub(run_cli):
+    """P5 lands `train`: the benchmark is a real command, not a phase marker."""
+    result = run_cli("train", "--help")
+    assert result.returncode == 0, result.stderr
+    assert "horizon strategy" in result.stdout
+    assert "model_benchmark.md" in result.stdout
+    assert "not implemented yet" not in result.stdout
 
 
 def test_the_p3_commands_are_implemented_not_stubs(run_cli):

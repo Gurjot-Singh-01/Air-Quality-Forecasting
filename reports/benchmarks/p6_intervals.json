@@ -1,0 +1,249 @@
+{
+ "by_group": [
+  {
+   "coverage": 0.9311,
+   "gap": 0.1311,
+   "group": "long (13-24 h)",
+   "level": 0.8,
+   "method": "block conformal",
+   "nominal": 0.8,
+   "rows": 79196,
+   "width": 126.4793
+  },
+  {
+   "coverage": 0.943,
+   "gap": 0.143,
+   "group": "short (1-12 h)",
+   "level": 0.8,
+   "method": "block conformal",
+   "nominal": 0.8,
+   "rows": 80087,
+   "width": 119.742
+  },
+  {
+   "coverage": 0.7787,
+   "gap": -0.0213,
+   "group": "long (13-24 h)",
+   "level": 0.8,
+   "method": "iid split conformal",
+   "nominal": 0.8,
+   "rows": 79196,
+   "width": 57.9223
+  },
+  {
+   "coverage": 0.7897,
+   "gap": -0.0103,
+   "group": "short (1-12 h)",
+   "level": 0.8,
+   "method": "iid split conformal",
+   "nominal": 0.8,
+   "rows": 80087,
+   "width": 52.4416
+  },
+  {
+   "coverage": 0.9689,
+   "gap": 0.0689,
+   "group": "long (13-24 h)",
+   "level": 0.9,
+   "method": "block conformal",
+   "nominal": 0.9,
+   "rows": 79196,
+   "width": 169.8475
+  },
+  {
+   "coverage": 0.9798,
+   "gap": 0.0798,
+   "group": "short (1-12 h)",
+   "level": 0.9,
+   "method": "block conformal",
+   "nominal": 0.9,
+   "rows": 80087,
+   "width": 159.0132
+  },
+  {
+   "coverage": 0.8686,
+   "gap": -0.0314,
+   "group": "long (13-24 h)",
+   "level": 0.9,
+   "method": "iid split conformal",
+   "nominal": 0.9,
+   "rows": 79196,
+   "width": 82.4674
+  },
+  {
+   "coverage": 0.8793,
+   "gap": -0.0207,
+   "group": "short (1-12 h)",
+   "level": 0.9,
+   "method": "iid split conformal",
+   "nominal": 0.9,
+   "rows": 80087,
+   "width": 74.3489
+  },
+  {
+   "coverage": 0.988,
+   "gap": 0.038,
+   "group": "long (13-24 h)",
+   "level": 0.95,
+   "method": "block conformal",
+   "nominal": 0.95,
+   "rows": 79196,
+   "width": 228.93
+  },
+  {
+   "coverage": 0.9912,
+   "gap": 0.0412,
+   "group": "short (1-12 h)",
+   "level": 0.95,
+   "method": "block conformal",
+   "nominal": 0.95,
+   "rows": 80087,
+   "width": 210.6413
+  },
+  {
+   "coverage": 0.9205,
+   "gap": -0.0295,
+   "group": "long (13-24 h)",
+   "level": 0.95,
+   "method": "iid split conformal",
+   "nominal": 0.95,
+   "rows": 79196,
+   "width": 108.1235
+  },
+  {
+   "coverage": 0.9348,
+   "gap": -0.0152,
+   "group": "short (1-12 h)",
+   "level": 0.95,
+   "method": "iid split conformal",
+   "nominal": 0.95,
+   "rows": 80087,
+   "width": 98.4652
+  }
+ ],
+ "by_season": [
+  {
+   "coverage": 0.9909,
+   "gap": 0.1909,
+   "level": 0.8,
+   "nominal": 0.8,
+   "rows": 66928,
+   "season": "monsoon",
+   "width": 113.4846
+  },
+  {
+   "coverage": 0.71,
+   "gap": -0.09,
+   "level": 0.8,
+   "nominal": 0.8,
+   "rows": 26937,
+   "season": "post_monsoon",
+   "width": 63.1119
+  },
+  {
+   "coverage": 0.9855,
+   "gap": 0.1855,
+   "level": 0.8,
+   "nominal": 0.8,
+   "rows": 26177,
+   "season": "pre_monsoon",
+   "width": 165.1169
+  },
+  {
+   "coverage": 0.9691,
+   "gap": 0.1691,
+   "level": 0.8,
+   "nominal": 0.8,
+   "rows": 39241,
+   "season": "winter",
+   "width": 152.6167
+  },
+  {
+   "coverage": 0.9983,
+   "gap": 0.0983,
+   "level": 0.9,
+   "nominal": 0.9,
+   "rows": 66928,
+   "season": "monsoon",
+   "width": 153.7881
+  },
+  {
+   "coverage": 0.8749,
+   "gap": -0.0251,
+   "level": 0.9,
+   "nominal": 0.9,
+   "rows": 26937,
+   "season": "post_monsoon",
+   "width": 104.6398
+  },
+  {
+   "coverage": 0.9934,
+   "gap": 0.0934,
+   "level": 0.9,
+   "nominal": 0.9,
+   "rows": 26177,
+   "season": "pre_monsoon",
+   "width": 203.5563
+  },
+  {
+   "coverage": 0.9891,
+   "gap": 0.0891,
+   "level": 0.9,
+   "nominal": 0.9,
+   "rows": 39241,
+   "season": "winter",
+   "width": 197.4016
+  },
+  {
+   "coverage": 0.9997,
+   "gap": 0.0497,
+   "level": 0.95,
+   "nominal": 0.95,
+   "rows": 66928,
+   "season": "monsoon",
+   "width": 195.8361
+  },
+  {
+   "coverage": 0.9458,
+   "gap": -0.0042,
+   "level": 0.95,
+   "nominal": 0.95,
+   "rows": 26937,
+   "season": "post_monsoon",
+   "width": 143.6075
+  },
+  {
+   "coverage": 0.9984,
+   "gap": 0.0484,
+   "level": 0.95,
+   "nominal": 0.95,
+   "rows": 26177,
+   "season": "pre_monsoon",
+   "width": 262.6628
+  },
+  {
+   "coverage": 0.9965,
+   "gap": 0.0465,
+   "level": 0.95,
+   "nominal": 0.95,
+   "rows": 39241,
+   "season": "winter",
+   "width": 284.1153
+  }
+ ],
+ "candidate": "ridge",
+ "evaluated": "walk-forward validation folds only; frozen test window untouched",
+ "figure": "reports/figures/13_intervals.png",
+ "method": {
+  "block_hours": 24,
+  "calibration_days": 90,
+  "kind": "split conformal with a block-max nonconformity score",
+  "levels": [
+   0.8,
+   0.9,
+   0.95
+  ]
+ },
+ "rows": 955698,
+ "station": "site_113"
+}

@@ -142,9 +142,15 @@ qc:
 # ---------------------------------------------------------------------------
 features:
   # The one-line switch P5 tests: keep only lags and windows up to
-  # long_lag_threshold hours. The EDA says r = 0.42 at lag 168 h, so the long lags
-  # carry signal -- but they cost ~7,000 rows at h = 24. P4 records both counts and
-  # decides nothing; the decision belongs against the W0 baseline.
+  # long_lag_threshold hours. P4 recorded both row counts and decided nothing; P5 ran
+  # the A/B against the W0 ridge baseline (reports/benchmarks/model_benchmark.md §3)
+  # and keeps the switch off. Dropping the long lags buys 0.5-0.7 ug/m3 of MAE at the
+  # benchmark horizons, which is inside the 1.0 ug/m3 the one-winter-fold benchmark
+  # treats as a tie; mean MSE skill is a shade better with them kept, lag_168 is the
+  # only column carrying the weekly cycle, and dropping them is not even a row saving
+  # in this record (it adds ~23,000 training rows at h = 24, because a lag the model
+  # no longer has cannot be the column that makes a row unusable). P6 revisits this
+  # if permutation importance puts lag_168 at zero.
   drop_long_lags: false
   long_lag_threshold: 24   # one day: beyond it a lag is "long"
   # none | max_lag | complete. 'none' keeps a row with a missing history and lets
@@ -161,6 +167,171 @@ features:
     # sensor is not a measurement of that hour, so it is not a target.
     stuck_features: keep
     stuck_targets: exclude
+
+# ---------------------------------------------------------------------------
+# Model benchmark (P5). Every candidate carries FIXED hyper-parameters: nothing
+# here is searched, because tuning is P6. A value that was tuned against these
+# validation folds is not a benchmark candidate, it is a result nobody has earned.
+# ---------------------------------------------------------------------------
+models:
+  # One tier fixed in advance, so P5 compares models and horizon strategies rather
+  # than feature sets: the W0/W1/W2 ablation is P6's job. W1 is the deployable tier
+  # (reanalysis at or before the origin), so every model here could ship tomorrow.
+  benchmark_tier: W1
+  # Ridge on W0 is the linear reference: it reproduces the P4 smoke-test number
+  # (skill 0.56 at h = 1, 0.31 at h = 24) inside the committed benchmark instead of
+  # leaving it in a chat message.
+  reference_tier: W0
+  # A direct, B pooled, C recursive. See src/airquality/models.py for the rules --
+  # including why C is only deployable on W0.
+  strategies: [A, B, C]
+  # A pooled average over 24 horizons describes no hour anyone forecasts, so the
+  # report always carries the two groups as well. The boundary is a decision, and the
+  # report states it: the diurnal cycle turns over at 12 h, and persistence peaks at
+  # h = 16, which is inside the long group.
+  horizon_groups:
+    short: [1, 12]
+    long: [13, 24]
+  candidates:
+    # Linear, dense. Standardised inside a pipeline: the W0 block mixes lags in
+    # ug/m3 with binary flags, so an unscaled ridge would be meaningless.
+    - name: ridge
+      family: ridge
+      params:
+        alpha: 1.0
+    # The same linear family, sparse: it also acts as the check that the 40-column
+    # W1 block is not mostly noise.
+    - name: elasticnet
+      family: elasticnet
+      params:
+        alpha: 0.5
+        l1_ratio: 0.5
+        max_iter: 5000
+    # Boosted trees, native NaN handling, bins the features (cheap on 8 GB, no GPU).
+    # early_stopping: false because a random validation split inside the training
+    # window is not the fold it will be scored on; the fold is the only held-out set.
+    - name: hist_gradient_boosting
+      family: hist_gradient_boosting
+      params:
+        max_iter: 200
+        learning_rate: 0.06
+        max_leaf_nodes: 31
+        min_samples_leaf: 40
+        l2_regularization: 1.0
+        early_stopping: false
+        random_state: 42       # mirrors project.random_seed; fixed, not tuned
+    # The non-linear, non-boosted alternative. min_samples_leaf: 5 keeps individual
+    # trees small enough to fit 24 horizons x 5 folds inside 8 GB, and it is a
+    # regularisation choice for a noisy target rather than a tuned value.
+    - name: extra_trees
+      family: extra_trees
+      params:
+        n_estimators: 120
+        min_samples_leaf: 5
+        max_features: 0.6
+        random_state: 42
+  # The log1p arm (Deliverable 4): the linear model is what a variance-stabilising
+  # transform is meant to help, the boosted tree is the check that it is not just a
+  # linear-model trick. Both are inverse-transformed with a Duan smearing factor
+  # estimated on the training fold and scored in ug/m3, never in log space alone.
+  log1p:
+    candidates: [ridge, hist_gradient_boosting]
+
+  # ---------------------------------------------------------------------------
+  # P6 (a) — the hyper-parameter search, and the rule that keeps it honest.
+  #
+  # The single most important discipline of the phase: **the search runs strictly
+  # inside each fold's training window**. `inner_validation_days: 90` is carved off
+  # the END of that window, and every row in the slice has both ends (origin and
+  # target) inside the training window; the grid is fitted on everything before the
+  # slice and scored on the slice. The fold's validation block is never seen by the
+  # search, and the frozen test window is not seen at all. A search that scores
+  # against the validation block turns the benchmark into a quantity fitted to its
+  # own evaluation, which is the one result this phase must not produce.
+  #
+  # One parameter set is chosen per (fold, horizon group): the anchors below are the
+  # horizons the search is scored on, and the chosen set is then fitted at every
+  # horizon in the group. That is a stated decision -- 24 horizon-specific optima
+  # from ~2,000 validation rows each would be noise fitted as structure -- and it
+  # keeps the search at a few hundred fits instead of a few thousand.
+  tuning:
+    candidates: [ridge, hist_gradient_boosting]
+    inner_validation_days: 90
+    # Scored on the inner slice, in ug/m3. rmse is accepted by the parser but not
+    # used: the question the project asks is answered in absolute error.
+    select_on: mae
+    anchors:
+      short: [1, 3, 6, 12]     # inside horizon_groups.short
+      long: [18, 21, 24]       # inside horizon_groups.long
+    grid:
+      # Seven decades around the P5 value. Ridge is standardised inside a pipeline,
+      # so alpha is on the scale of the 43-column W1 design.
+      ridge:
+        - {alpha: 0.1}
+        - {alpha: 0.3}
+        - {alpha: 1.0}
+        - {alpha: 3.0}
+        - {alpha: 10.0}
+      # Six capacity/regularisation settings around the P5 configuration. Every
+      # entry states every parameter that matters and repeats `early_stopping: false`
+      # and `random_state: 42`: scikit-learn's default early stopping carves a random
+      # validation split out of the training window, and a random split of a time
+      # series is exactly the leak this project is avoiding everywhere else.
+      hist_gradient_boosting:
+        - {max_iter: 200, learning_rate: 0.06, max_leaf_nodes: 31, min_samples_leaf: 40, l2_regularization: 1.0, early_stopping: false, random_state: 42}   # the P5 setting
+        - {max_iter: 400, learning_rate: 0.03, max_leaf_nodes: 31, min_samples_leaf: 40, l2_regularization: 1.0, early_stopping: false, random_state: 42}   # slower, longer
+        - {max_iter: 300, learning_rate: 0.06, max_leaf_nodes: 15, min_samples_leaf: 60, l2_regularization: 1.0, early_stopping: false, random_state: 42}   # smaller trees
+        - {max_iter: 200, learning_rate: 0.06, max_leaf_nodes: 31, min_samples_leaf: 100, l2_regularization: 10.0, early_stopping: false, random_state: 42}  # more regularised
+        - {max_iter: 300, learning_rate: 0.10, max_leaf_nodes: 63, min_samples_leaf: 20, l2_regularization: 0.1, early_stopping: false, random_state: 42}   # wider, faster
+        - {max_iter: 500, learning_rate: 0.05, max_leaf_nodes: 7, min_samples_leaf: 80, l2_regularization: 0.0, early_stopping: false, random_state: 42}    # shallow
+
+  # ---------------------------------------------------------------------------
+  # P6 (b) — the diagnostics. Every number here is a stated choice, not a default
+  # buried in code: the permutation repeats (one pass is noise), the block length
+  # that makes a conformal interval honest for an hourly series whose r(1) = 0.93,
+  # and the single training period the tier ablation compares on.
+  analysis:
+    importance:
+      repeats: 5
+      seed: 42
+      # Anchors, per group: importance is measured at horizons inside each group and
+      # the group's number is the mean over them. 24 horizons x 3 tiers is not worth
+      # the fits for a ranking that is stable across neighbours.
+      anchors:
+        short: [6, 12]
+        long: [18, 24]
+    intervals:
+      # Nominal coverage to report against empirical coverage. 0.8/0.9/0.95 are the
+      # levels an operator would ask for; a method that misses them is reported as
+      # having failed, not smoothed.
+      levels: [0.8, 0.9, 0.95]
+      # One day. Hourly PM2.5 is strongly autocorrelated (r(1) = 0.93, r(24) = 0.67),
+      # so calibration is on 24-hour blocks (the block maximum of |residual|), not on
+      # individual hours: an i.i.d. conformal interval on this series is too narrow.
+      block_hours: 24
+    bootstrap:
+      # Blocks of time, not hours: 24 h for the reported interval and 168 h as a
+      # sensitivity check. An i.i.d. bootstrap on an autocorrelated series produces
+      # intervals far too narrow and would report a significant skill where there is
+      # none.
+      block_hours: 24
+      sensitivity_hours: 168
+      resamples: 1000
+      seed: 42
+    ablation:
+      # One common training period for every tier: the JMA forecast archive begins
+      # in 2016-01, so that is the earliest month on which W0, W1 and W2 can be
+      # trained on the same rows. Comparing tiers trained on different periods would
+      # confound the feature block with the training window.
+      train_start: 2016-01-01
+      # The ablation's W2 source. GFS is the VERIFIED 5-hour lead but its archive
+      # starts 2023-01, so it covers only folds 4-5; JMA's archive starts 2016 and
+      # reaches 11 h, which is why the common period above is 2016-01. JMA is
+      # PARTIALLY VERIFIED (an inference from the 12-hourly cycle) and the label is
+      # never upgraded; the GFS 5-hour arm is reported beside it as a sensitivity
+      # check on its own two folds.
+      w2_model: jma_seamless
+      w2_lead_hours: 11
 
 thresholds:
   naaqs_pm25_24h: 60      # India NAAQS 24-hour PM2.5 standard, CPCB, 18 Nov 2009

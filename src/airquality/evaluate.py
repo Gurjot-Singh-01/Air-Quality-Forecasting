@@ -518,7 +518,10 @@ def _render(
     for name in COUNT_COLUMNS:
         if name in formatted.columns:
             formatted[name] = formatted[name].astype("int64")
-    return _table(formatted, index_name=index_name)
+    # ``digits`` has to reach the cell formatter as well as the rounding: passing it to
+    # only ``DataFrame.round`` printed every table at ``_table``'s own default of 2 dp,
+    # so a caller asking for 3 silently got 2.
+    return _table(formatted, digits=digits, index_name=index_name)
 
 
 def _cell(value: object, digits: int) -> str:
@@ -563,6 +566,14 @@ def _table(frame: pd.DataFrame, digits: int = 2, index_name: str = "") -> str:
         prefix = [str(record[0])] if index_name else []
         lines.append("| " + " | ".join(prefix + cells) + " |")
     return "\n".join(lines)
+
+
+#: Public names for the P5 benchmark, which renders and scores its own tables. The
+#: implementation stays here, so a report table and a benchmark table cannot drift
+#: into two different definitions of a metric or of a row count.
+render_table = _render
+render_markdown = _table
+confusion = _confusion
 
 
 # --------------------------------------------------------------------------

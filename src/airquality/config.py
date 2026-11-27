@@ -21,7 +21,7 @@ Design notes
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -66,6 +66,7 @@ REQUIRED_TOP_LEVEL_KEYS = (
     "splits",
     "qc",
     "features",
+    "models",
     "thresholds",
     "seasons",
     "weather",
@@ -215,6 +216,127 @@ class FeatureSpec:
 
 
 @dataclass(frozen=True)
+class ModelSpec:
+    """One benchmark candidate: a family name and its **fixed** parameters.
+
+    Nothing here is searched. A hyper-parameter set that was tuned until it scored
+    well on the validation folds is not a benchmark candidate, it is a result P6
+    has not earned yet -- so P5 pins every value in the config and reports it.
+    ``params`` is read-only by convention and copied before it reaches scikit-learn.
+    """
+
+    name: str
+    family: str
+    params: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class TuningSpec:
+    """The P6 hyper-parameter search, and the rule that keeps it inside the fold.
+
+    ``inner_validation_days`` is carved off the **end** of each fold's training
+    window: the search fits on everything before that slice and scores on the slice,
+    so it never sees the fold's validation block, let alone the frozen test window.
+    ``anchors`` names the horizons the search is scored on per horizon group -- one
+    parameter set is chosen per (fold, group), which is why the search is affordable
+    and why the report states the group rather than pretending each horizon found its
+    own optimum.
+    """
+
+    candidates: tuple[str, ...]
+    inner_validation_days: int
+    select_on: str
+    grid: dict[str, tuple[dict[str, Any], ...]]
+    short_anchors: tuple[int, ...]
+    long_anchors: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class AnalysisSpec:
+    """The P6 diagnostics: importance, intervals, bootstrap, and the ablation.
+
+    Every number here is a stated choice rather than a default buried in code: the
+    permutation repeats (one pass is noise), the block length that makes a conformal
+    interval and a bootstrap honest for an hourly series with r(1) = 0.93, and the
+    single training period the tier ablation compares on.
+    """
+
+    importance_repeats: int
+    importance_seed: int
+    importance_short_anchors: tuple[int, ...]
+    importance_long_anchors: tuple[int, ...]
+    levels: tuple[float, ...]
+    interval_block_hours: int
+    bootstrap_block_hours: int
+    bootstrap_sensitivity_hours: int
+    bootstrap_resamples: int
+    bootstrap_seed: int
+    ablation_train_start: date
+    ablation_w2_model: str
+    ablation_w2_lead_hours: int
+
+
+def default_tuning(candidate: str = "ridge", alpha: float = 1.0) -> TuningSpec:
+    """A one-point search, used when a caller builds a ``BenchmarkSpec`` by hand.
+
+    A test that constructs its own spec should not have to describe a grid; the
+    shipped grid lives in ``configs/config.yaml`` and is parsed by :func:`_parse_models`.
+    """
+    return TuningSpec(
+        candidates=(candidate,),
+        inner_validation_days=90,
+        select_on="mae",
+        grid={candidate: ({"alpha": alpha},)},
+        short_anchors=(6, 12),
+        long_anchors=(18, 24),
+    )
+
+
+def default_analysis() -> AnalysisSpec:
+    """The shipped diagnostic settings, for a hand-built ``BenchmarkSpec``.
+
+    ``date(2016, 1, 1)`` is the ablation's common training start: the JMA forecast
+    archive begins that month, so it is the earliest period on which every tier can
+    be trained on the same rows.
+    """
+    return AnalysisSpec(
+        importance_repeats=5,
+        importance_seed=42,
+        importance_short_anchors=(6, 12),
+        importance_long_anchors=(18, 24),
+        levels=(0.8, 0.9, 0.95),
+        interval_block_hours=24,
+        bootstrap_block_hours=24,
+        bootstrap_sensitivity_hours=168,
+        bootstrap_resamples=1000,
+        bootstrap_seed=42,
+        ablation_train_start=date(2016, 1, 1),
+        ablation_w2_model="jma_seamless",
+        ablation_w2_lead_hours=11,
+    )
+
+
+@dataclass(frozen=True)
+class BenchmarkSpec:
+    """What P5 benchmarks, on which tier, and how the report groups the horizons.
+
+    ``tuning`` and ``analysis`` are P6's: the search that replaces the fixed
+    parameters, and the settings its diagnostics use. They carry defaults so a
+    hand-built spec (every test fixture) stays valid without repeating them.
+    """
+
+    candidates: tuple[ModelSpec, ...]
+    strategies: tuple[str, ...]
+    benchmark_tier: str
+    reference_tier: str
+    short_group: tuple[int, int]
+    long_group: tuple[int, int]
+    log1p_candidates: tuple[str, ...]
+    tuning: TuningSpec = field(default_factory=default_tuning)
+    analysis: AnalysisSpec = field(default_factory=default_analysis)
+
+
+@dataclass(frozen=True)
 class Thresholds:
     naaqs_pm25_24h: float
     naaqs_pm25_annual: float
@@ -271,6 +393,7 @@ class Config:
     splits: SplitSpec
     qc: QC
     features: FeatureSpec
+    models: BenchmarkSpec
     thresholds: Thresholds
     seasons: dict[str, tuple[int, ...]]
     weather_tiers: dict[str, WeatherTier]
@@ -359,6 +482,181 @@ def _parse_tiers(payload: Any) -> dict[str, WeatherTier]:
             sources=sources,
         )
     return tiers
+
+
+#: The estimator families models.py can build. Named here so ``validate`` can reject a
+#: family nobody implements at config-load time instead of at fit time.
+MODEL_FAMILIES = ("ridge", "elasticnet", "hist_gradient_boosting", "extra_trees")
+
+
+def _parse_models(payload: Any) -> BenchmarkSpec:
+    """Parse the P5 benchmark block: candidates, strategies, tiers, horizon groups."""
+    candidates_payload = payload.get("candidates")
+    if not isinstance(candidates_payload, list) or not candidates_payload:
+        raise ConfigError("models.candidates must be a non-empty list")
+    candidates: list[ModelSpec] = []
+    for index, item in enumerate(candidates_payload):
+        where = f"models.candidates[{index}]"
+        params = _get(item, "params", where)
+        if not isinstance(params, dict):
+            raise ConfigError(f"{where}.params must be a mapping")
+        candidates.append(
+            ModelSpec(
+                name=str(_get(item, "name", where)),
+                family=str(_get(item, "family", where)),
+                params=dict(params),
+            )
+        )
+
+    strategies = _get(payload, "strategies", "models")
+    if not isinstance(strategies, list) or not strategies:
+        raise ConfigError("models.strategies must be a non-empty list")
+    groups = _get(payload, "horizon_groups", "models")
+    log1p = payload.get("log1p", {})
+    log1p_candidates = log1p.get("candidates", []) if isinstance(log1p, dict) else []
+    if not isinstance(log1p_candidates, list):
+        raise ConfigError("models.log1p.candidates must be a list")
+
+    def group(name: str) -> tuple[int, int]:
+        values = _as_int_tuple(
+            _get(groups, name, "models.horizon_groups"), f"models.horizon_groups.{name}"
+        )
+        if len(values) != 2:
+            raise ConfigError(
+                f"models.horizon_groups.{name} must be [first, last], got {list(values)}"
+            )
+        return values[0], values[1]
+
+    tuning_payload = payload.get("tuning")
+    analysis_payload = payload.get("analysis")
+    return BenchmarkSpec(
+        candidates=tuple(candidates),
+        strategies=tuple(str(value) for value in strategies),
+        benchmark_tier=str(_get(payload, "benchmark_tier", "models")),
+        reference_tier=str(_get(payload, "reference_tier", "models")),
+        short_group=group("short"),
+        long_group=group("long"),
+        log1p_candidates=tuple(str(name) for name in log1p_candidates),
+        tuning=(
+            _parse_tuning(tuning_payload)
+            if tuning_payload is not None
+            else default_tuning()
+        ),
+        analysis=(
+            _parse_analysis(analysis_payload)
+            if analysis_payload is not None
+            else default_analysis()
+        ),
+    )
+
+
+def _parameter_grid(payload: Any, where: str) -> dict[str, tuple[dict[str, Any], ...]]:
+    """A candidate -> list-of-parameter-dicts grid, refused if it is empty anywhere.
+
+    An empty grid entry would make the search a no-op that looks like a search, so
+    it is a configuration error rather than an empty result.
+    """
+    if not isinstance(payload, dict) or not payload:
+        raise ConfigError(f"{where} must be a non-empty mapping of candidate -> grid")
+    grid: dict[str, tuple[dict[str, Any], ...]] = {}
+    for name, entries in payload.items():
+        if not isinstance(entries, list) or not entries:
+            raise ConfigError(f"{where}.{name} must be a non-empty list of parameter sets")
+        for index, entry in enumerate(entries):
+            if not isinstance(entry, dict) or not entry:
+                raise ConfigError(
+                    f"{where}.{name}[{index}] must be a non-empty mapping: no scikit-learn "
+                    "default is left implicit"
+                )
+        grid[str(name)] = tuple(dict(entry) for entry in entries)
+    return grid
+
+
+def _parse_tuning(payload: Any) -> TuningSpec:
+    """Parse ``models.tuning``: the P6 search, whole objects, no half-search."""
+    where = "models.tuning"
+    if not isinstance(payload, dict):
+        raise ConfigError(f"{where} must be a mapping")
+    names = payload.get("candidates")
+    if not isinstance(names, list) or not names:
+        raise ConfigError(f"{where}.candidates must be a non-empty list")
+    anchors = _get(payload, "anchors", where)
+    grid = _parameter_grid(_get(payload, "grid", where), f"{where}.grid")
+    return TuningSpec(
+        candidates=tuple(str(name) for name in names),
+        inner_validation_days=_as_int(
+            _get(payload, "inner_validation_days", where), f"{where}.inner_validation_days"
+        ),
+        select_on=str(_get(payload, "select_on", where)),
+        grid=grid,
+        short_anchors=_as_int_tuple(
+            _get(anchors, "short", f"{where}.anchors"), f"{where}.anchors.short"
+        ),
+        long_anchors=_as_int_tuple(
+            _get(anchors, "long", f"{where}.anchors"), f"{where}.anchors.long"
+        ),
+    )
+
+
+def _parse_analysis(payload: Any) -> AnalysisSpec:
+    """Parse ``models.analysis``: importance, intervals, bootstrap and the ablation."""
+    where = "models.analysis"
+    if not isinstance(payload, dict):
+        raise ConfigError(f"{where} must be a mapping")
+    importance = _get(payload, "importance", where)
+    anchors = _get(importance, "anchors", f"{where}.importance")
+    intervals = _get(payload, "intervals", where)
+    bootstrap = _get(payload, "bootstrap", where)
+    ablation = _get(payload, "ablation", where)
+    levels = intervals.get("levels")
+    if not isinstance(levels, list) or not levels:
+        raise ConfigError(f"{where}.intervals.levels must be a non-empty list")
+    return AnalysisSpec(
+        importance_repeats=_as_int(
+            _get(importance, "repeats", f"{where}.importance"),
+            f"{where}.importance.repeats",
+        ),
+        importance_seed=_as_int(
+            _get(importance, "seed", f"{where}.importance"), f"{where}.importance.seed"
+        ),
+        importance_short_anchors=_as_int_tuple(
+            _get(anchors, "short", f"{where}.importance.anchors"),
+            f"{where}.importance.anchors.short",
+        ),
+        importance_long_anchors=_as_int_tuple(
+            _get(anchors, "long", f"{where}.importance.anchors"),
+            f"{where}.importance.anchors.long",
+        ),
+        levels=tuple(_as_float(level, f"{where}.intervals.levels") for level in levels),
+        interval_block_hours=_as_int(
+            _get(intervals, "block_hours", f"{where}.intervals"),
+            f"{where}.intervals.block_hours",
+        ),
+        bootstrap_block_hours=_as_int(
+            _get(bootstrap, "block_hours", f"{where}.bootstrap"),
+            f"{where}.bootstrap.block_hours",
+        ),
+        bootstrap_sensitivity_hours=_as_int(
+            _get(bootstrap, "sensitivity_hours", f"{where}.bootstrap"),
+            f"{where}.bootstrap.sensitivity_hours",
+        ),
+        bootstrap_resamples=_as_int(
+            _get(bootstrap, "resamples", f"{where}.bootstrap"),
+            f"{where}.bootstrap.resamples",
+        ),
+        bootstrap_seed=_as_int(
+            _get(bootstrap, "seed", f"{where}.bootstrap"), f"{where}.bootstrap.seed"
+        ),
+        ablation_train_start=_as_date(
+            _get(ablation, "train_start", f"{where}.ablation"),
+            f"{where}.ablation.train_start",
+        ),
+        ablation_w2_model=str(_get(ablation, "w2_model", f"{where}.ablation")),
+        ablation_w2_lead_hours=_as_int(
+            _get(ablation, "w2_lead_hours", f"{where}.ablation"),
+            f"{where}.ablation.w2_lead_hours",
+        ),
+    )
 
 
 def load_config(path: str | Path | None = None) -> Config:
@@ -506,6 +804,7 @@ def load_config(path: str | Path | None = None) -> Config:
                 stuck_targets=str(_get(flags_payload, "stuck_targets", "features.flags")),
             ),
         ),
+        models=_parse_models(_get(payload, "models", "config")),
         thresholds=Thresholds(
             naaqs_pm25_24h=_as_float(
                 _get(thresholds, "naaqs_pm25_24h", "thresholds"), "thresholds.naaqs_pm25_24h"
@@ -687,6 +986,122 @@ def validate_config(config: Config) -> list[str]:
     if config.app_stale_after_days < 1:
         problems.append("app.stale_after_days must be at least 1")
 
+    benchmark = config.models
+    unknown_families = sorted(
+        {spec.family for spec in benchmark.candidates} - set(MODEL_FAMILIES)
+    )
+    if unknown_families:
+        problems.append(
+            f"models.candidates uses unknown families {unknown_families}; "
+            f"have {list(MODEL_FAMILIES)}"
+        )
+    names = [spec.name for spec in benchmark.candidates]
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        problems.append(f"models.candidates repeats a name: {duplicates}")
+    unknown_strategies = sorted(set(benchmark.strategies) - {"A", "B", "C"})
+    if unknown_strategies:
+        problems.append(
+            f"models.strategies names {unknown_strategies}; the P5 strategies are A "
+            "(direct), B (pooled) and C (recursive)"
+        )
+    for label, tier in (
+        ("benchmark_tier", benchmark.benchmark_tier),
+        ("reference_tier", benchmark.reference_tier),
+    ):
+        spec = config.weather_tiers.get(tier)
+        if spec is None or not spec.allowed:
+            problems.append(
+                f"models.{label} must name an allowed weather tier (W0, W1 or W2), "
+                f"got {tier!r}: W3 is an oracle and is never a feature tier"
+            )
+    for label, (first, last) in (
+        ("short", benchmark.short_group),
+        ("long", benchmark.long_group),
+    ):
+        if not config.horizon_min <= first <= last <= config.horizon_max:
+            problems.append(
+                f"models.horizon_groups.{label} is [{first}, {last}], outside "
+                f"{config.horizon_min}-{config.horizon_max} h or reversed"
+            )
+    if benchmark.short_group[1] >= benchmark.long_group[0]:
+        problems.append(
+            "models.horizon_groups.short and .long overlap: a horizon may belong to one "
+            "group or the report's two averages are not two averages"
+        )
+    missing = sorted(set(benchmark.log1p_candidates) - set(names))
+    if missing:
+        problems.append(f"models.log1p.candidates names unknown candidates: {missing}")
+
+    tuning = benchmark.tuning
+    unknown = sorted(set(tuning.candidates) - set(names))
+    if unknown:
+        problems.append(f"models.tuning.candidates names unknown candidates: {unknown}")
+    for name in tuning.candidates:
+        if name not in tuning.grid:
+            problems.append(
+                f"models.tuning.grid has no entry for {name!r}: a candidate is tuned "
+                "against an explicit grid or not at all"
+            )
+    if tuning.inner_validation_days < 1:
+        problems.append("models.tuning.inner_validation_days must be at least 1 day")
+    if tuning.select_on not in {"mae", "rmse"}:
+        problems.append(
+            f"models.tuning.select_on is {tuning.select_on!r}; use 'mae' or 'rmse' "
+            "(ug/m3, on the inner validation slice)"
+        )
+    for label, anchors, (first, last) in (
+        ("short", tuning.short_anchors, benchmark.short_group),
+        ("long", tuning.long_anchors, benchmark.long_group),
+    ):
+        outside = [anchor for anchor in anchors if not first <= anchor <= last]
+        if outside:
+            problems.append(
+                f"models.tuning.anchors.{label} contains {outside}, outside the "
+                f"{label} group ({first}-{last} h): the search would score a horizon the "
+                "group does not report"
+            )
+
+    analysis = benchmark.analysis
+    if analysis.importance_repeats < 2:
+        problems.append(
+            "models.analysis.importance.repeats must be at least 2: a single "
+            "permutation pass is noise"
+        )
+    if any(not 0.0 < level < 1.0 for level in analysis.levels):
+        problems.append("models.analysis.intervals.levels must lie strictly inside 0..1")
+    for label, hours in (
+        ("intervals.block_hours", analysis.interval_block_hours),
+        ("bootstrap.block_hours", analysis.bootstrap_block_hours),
+        ("bootstrap.sensitivity_hours", analysis.bootstrap_sensitivity_hours),
+    ):
+        if hours < 1:
+            problems.append(f"models.analysis.{label} must be at least 1 hour")
+    if analysis.bootstrap_resamples < 100:
+        problems.append(
+            "models.analysis.bootstrap.resamples must be at least 100: a percentile "
+            "interval from fewer resamples is itself noise"
+        )
+    if not splits.train_start <= analysis.ablation_train_start < splits.train_end:
+        problems.append(
+            "models.analysis.ablation.train_start must lie inside the training period "
+            f"({splits.train_start} .. {splits.train_end})"
+        )
+    w2_sources = {source.model: source for source in config.weather_tiers["W2"].sources}
+    source = w2_sources.get(analysis.ablation_w2_model)
+    if source is None:
+        problems.append(
+            f"models.analysis.ablation.w2_model {analysis.ablation_w2_model!r} is not a "
+            f"configured W2 source; have {sorted(w2_sources)}"
+        )
+    elif analysis.ablation_w2_lead_hours != source.lead_hours:
+        problems.append(
+            f"models.analysis.ablation.w2_lead_hours is "
+            f"{analysis.ablation_w2_lead_hours} but the configured lead for "
+            f"{source.model} is {source.lead_hours}: the ablation would state a lead the "
+            "tier does not have"
+        )
+
     return problems
 
 
@@ -723,6 +1138,9 @@ def summary(config: Config) -> str:
         f"(max lag {config.max_lag_hours} + horizon {config.horizon_max})",
         f"features         : long lags {'dropped' if config.features.drop_long_lags else 'kept'}, "
         f"require_history={config.features.require_history}",
+        f"models           : {len(config.models.candidates)} candidates on "
+        f"{config.models.benchmark_tier}, strategies {list(config.models.strategies)}, "
+        f"log1p {list(config.models.log1p_candidates)}",
         f"exceedance       : {config.thresholds.rolling_window_hours}-h mean > "
         f"{config.thresholds.naaqs_pm25_24h} {config.target_unit}",
         f"weather tiers    : {tiers}",
