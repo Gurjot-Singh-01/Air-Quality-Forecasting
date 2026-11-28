@@ -1,0 +1,315 @@
+{
+ "canvas": {
+  "height": 1562,
+  "width": 1200
+ },
+ "edges": [
+  {
+   "from": "xkdr",
+   "to": "raw"
+  },
+  {
+   "from": "reanalysis",
+   "to": "raw"
+  },
+  {
+   "from": "forecast",
+   "to": "raw"
+  },
+  {
+   "from": "raw",
+   "to": "clean"
+  },
+  {
+   "from": "clean",
+   "to": "interim"
+  },
+  {
+   "from": "interim",
+   "to": "split"
+  },
+  {
+   "from": "split",
+   "to": "features"
+  },
+  {
+   "from": "features",
+   "to": "models"
+  },
+  {
+   "from": "models",
+   "to": "evaluate"
+  },
+  {
+   "from": "models",
+   "to": "frozen"
+  },
+  {
+   "from": "split",
+   "to": "frozen"
+  },
+  {
+   "from": "evaluate",
+   "to": "report"
+  },
+  {
+   "from": "frozen",
+   "to": "report"
+  },
+  {
+   "from": "models",
+   "to": "artifact"
+  },
+  {
+   "from": "report",
+   "to": "app"
+  },
+  {
+   "from": "artifact",
+   "to": "app"
+  }
+ ],
+ "layers": [
+  {
+   "index": 0,
+   "title": "Sources (CC BY 4.0)"
+  },
+  {
+   "index": 1,
+   "title": "Collect"
+  },
+  {
+   "index": 2,
+   "title": "Clean and audit (P3)"
+  },
+  {
+   "index": 3,
+   "title": "Split (P2)"
+  },
+  {
+   "index": 4,
+   "title": "Features (P4) \u2014 the leakage boundary"
+  },
+  {
+   "index": 5,
+   "title": "Models (P5, P6)"
+  },
+  {
+   "index": 6,
+   "title": "Evaluate (P4\u2013P6)"
+  },
+  {
+   "index": 7,
+   "title": "Freeze (P7)"
+  },
+  {
+   "index": 8,
+   "title": "Serve (P8)"
+  }
+ ],
+ "leakage_boundary": {
+  "node": "features",
+  "rules": [
+   "Air features are backward shifts and trailing windows over the cleaned grid: a value can only move from an earlier hour into a later row.",
+   "W1 is reanalysis at or before the origin, looked up through the hour containing the air hour's midpoint \u2014 never by matching raw IST labels.",
+   "W2 is an archived forecast issued at or before the origin, and only inside that source's lead: GFS 5 h (verified), JMA 11 h (partially verified, an inference).",
+   "W3 \u2014 future reanalysis at t + h \u2014 is an oracle. It is reported once as a labelled upper bound and has no feature builder at all: there is no code path that can produce it."
+  ],
+  "statement": "Leakage boundary: build_features is the only function that decides what exists at origin t"
+ },
+ "nodes": [
+  {
+   "detail": "site_113 PM2.5, hourly IST\n2009\u20132026, keyed requests",
+   "id": "xkdr",
+   "kind": "source",
+   "layer": 0,
+   "rect": {
+    "h": 96,
+    "w": 344.0,
+    "x": 56.0,
+    "y": 56
+   },
+   "title": "XKDR air API"
+  },
+  {
+   "detail": "ERA5 reanalysis\nW1 at/before t, W3 oracle",
+   "id": "reanalysis",
+   "kind": "source",
+   "layer": 0,
+   "rect": {
+    "h": 96,
+    "w": 344.0,
+    "x": 428.0,
+    "y": 56
+   },
+   "title": "Open-Meteo archive"
+  },
+  {
+   "detail": "explicit models only\nGFS 5 h, JMA 11 h (W2)",
+   "id": "forecast",
+   "kind": "source",
+   "layer": 0,
+   "rect": {
+    "h": 96,
+    "w": 344.0,
+    "x": 800.0,
+    "y": 56
+   },
+   "title": "Open-Meteo historical forecast"
+  },
+  {
+   "detail": "immutable, one file per request\nnever rewritten",
+   "id": "raw",
+   "kind": "data",
+   "layer": 1,
+   "rect": {
+    "h": 96,
+    "w": 1088.0,
+    "x": 56.0,
+    "y": 198
+   },
+   "title": "data/raw"
+  },
+  {
+   "detail": "sentinels, stuck runs, gaps\nflagged \u2014 nothing deleted",
+   "id": "clean",
+   "kind": "process",
+   "layer": 2,
+   "rect": {
+    "h": 96,
+    "w": 530.0,
+    "x": 56.0,
+    "y": 340
+   },
+   "title": "clean + audit"
+  },
+  {
+   "detail": "complete hourly grid, :30 UTC\nevery hour present, NaN where missing",
+   "id": "interim",
+   "kind": "data",
+   "layer": 2,
+   "rect": {
+    "h": 96,
+    "w": 530.0,
+    "x": 614.0,
+    "y": 340
+   },
+   "title": "data/interim"
+  },
+  {
+   "detail": "192 h gap = max lag + max horizon\n5 walk-forward folds, frozen registry",
+   "id": "split",
+   "kind": "process",
+   "layer": 3,
+   "rect": {
+    "h": 96,
+    "w": 1088.0,
+    "x": 56.0,
+    "y": 482
+   },
+   "title": "splits + purge"
+  },
+  {
+   "detail": "tiers W0 / W1 / W2 \u2014 backward shifts\nand trailing windows only; W3 has no builder",
+   "id": "features",
+   "kind": "boundary",
+   "layer": 4,
+   "rect": {
+    "h": 96,
+    "w": 1088.0,
+    "x": 56.0,
+    "y": 624
+   },
+   "title": "features.build_features"
+  },
+  {
+   "detail": "ridge A/B/C, trees, boosting\ntuning strictly inside each fold",
+   "id": "models",
+   "kind": "process",
+   "layer": 5,
+   "rect": {
+    "h": 96,
+    "w": 1088.0,
+    "x": 56.0,
+    "y": 766
+   },
+   "title": "models + tuning"
+  },
+  {
+   "detail": "validation folds: MAE, skill,\nblock conformal, block bootstrap",
+   "id": "evaluate",
+   "kind": "process",
+   "layer": 6,
+   "rect": {
+    "h": 96,
+    "w": 530.0,
+    "x": 56.0,
+    "y": 908
+   },
+   "title": "evaluate / intervals"
+  },
+  {
+   "detail": "2023-09-01 \u2192 2024-08-31\none pre-registered read (P7)",
+   "id": "frozen",
+   "kind": "boundary",
+   "layer": 6,
+   "rect": {
+    "h": 96,
+    "w": 530.0,
+    "x": 614.0,
+    "y": 908
+   },
+   "title": "the frozen window"
+  },
+  {
+   "detail": "final_evaluation.md + .json\npre-registration with SHA-256",
+   "id": "report",
+   "kind": "output",
+   "layer": 7,
+   "rect": {
+    "h": 96,
+    "w": 530.0,
+    "x": 56.0,
+    "y": 1050
+   },
+   "title": "reports/final/"
+  },
+  {
+   "detail": "24 ridge entries, mean/scale/coef\nself-checksummed, no pickle",
+   "id": "artifact",
+   "kind": "output",
+   "layer": 7,
+   "rect": {
+    "h": 96,
+    "w": 530.0,
+    "x": 614.0,
+    "y": 1050
+   },
+   "title": "data/app/final_model.json"
+  },
+  {
+   "detail": "7 pages, offline, no key\nserves the frozen model only",
+   "id": "app",
+   "kind": "output",
+   "layer": 8,
+   "rect": {
+    "h": 96,
+    "w": 1088.0,
+    "x": 56.0,
+    "y": 1192
+   },
+   "title": "Streamlit app"
+  }
+ ],
+ "phase": "P8",
+ "prose": [
+  "Two sources enter: XKDR's India Air Quality Database for the PM2.5 record at Shadipur, and Open-Meteo for weather \u2014 ERA5 reanalysis, and archived GFS/JMA forecasts under explicit model names. Both land in `data/raw/`, which is immutable: a raw file is re-fetchable from the source, not quietly rewritten by a later run.",
+  "Cleaning flags every problem P3 catalogued \u2014 censored 999.99 readings, stuck runs, physically impossible jumps, missing hours \u2014 and deletes none of them. The interim layer is a complete hourly grid on :30 UTC, with NaN where nothing was observed; it is never imputed.",
+  "Splits are walk-forward folds with a 192-hour purge (max lag 168 h plus max horizon 24 h), stored in a registry that carries its own checksum because a frozen split in a git-ignored directory is not frozen.",
+  "The feature builder is the leakage boundary, and it is a single function. It sees only the rows at or before each origin, so the question \"what did the model know at time t?\" has one answer in one place. Above it, models are fitted; below it, they are scored.",
+  "Validation-fold results feed the evaluation and the intervals. The frozen window is entered once, in P7, behind an explicit final-test mode that the ordinary guard still refuses \u2014 and what it produces is the artefact and the report, not a second tuning pass.",
+  "The artefact is plain JSON: per horizon, the column order, the standardiser's mean and scale, the coefficients and the intercept. The app reads it, verifies both checksums, and computes the forecast with arithmetic a reader can repeat by hand. No scikit-learn at inference time, and no fit anywhere in the app."
+ ],
+ "title": "Hourly PM2.5 at Shadipur, Delhi \u2014 the pipeline and its leakage boundary",
+ "tool": "hand-authored: Archify v3.2.0 is not installed on the build machine, so the layout is data in src/airquality/app/architecture.py and is rendered to SVG, HTML and PNG from it"
+}

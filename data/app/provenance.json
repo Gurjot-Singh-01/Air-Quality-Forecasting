@@ -1,0 +1,109 @@
+{
+ "budget": {
+  "limit_bytes": 5242880,
+  "total_bytes": 457773
+ },
+ "files": [
+  {
+   "attribution": [
+    "India Air Quality Database, XKDR Forum, together with the sources, the Central Pollution Control Board's Continuous Ambient Air Quality Monitoring network and the US Department of State via AirNow.",
+    "Open-Meteo.com (ERA5 reanalysis), CC BY 4.0."
+   ],
+   "bytes": 91292,
+   "description": "The frozen Gate 2 model: 24 per-horizon ridge entries with column order, standardiser mean and scale, coefficients and intercept.",
+   "licence": "CC BY 4.0",
+   "notes": [
+    "Content checksum ec6ec5ab988e4599e625bf918db889841e28bafdc8516775a55707fac2ffa91f",
+    "File checksum 2603b784aabd8ce54da92b87a8dbc4d9acd368ed233b82aaca4acd6d3e23d564"
+   ],
+   "path": "data/app/final_model.json",
+   "produced_by": "python -m airquality final (P7)",
+   "retrieved": null,
+   "rows": null,
+   "selection_rule": "one training period per horizon: every origin from 2015-01-01 whose target at that horizon is strictly before 2023-09-01",
+   "sha256": "2603b784aabd8ce54da92b87a8dbc4d9acd368ed233b82aaca4acd6d3e23d564",
+   "sources": [
+    {
+     "name": "air",
+     "url": "https://airquality.xkdr.org"
+    },
+    {
+     "name": "weather",
+     "url": "https://archive-api.open-meteo.com/v1/archive"
+    }
+   ]
+  },
+  {
+   "attribution": [
+    "India Air Quality Database, XKDR Forum, together with the sources, the Central Pollution Control Board's Continuous Ambient Air Quality Monitoring network and the US Department of State via AirNow.",
+    "Open-Meteo.com (ERA5 reanalysis), CC BY 4.0."
+   ],
+   "bytes": 15444,
+   "description": "The demonstration forecast's inputs: 337 hourly air rows (value plus QC flags), the W1 reanalysis weather those hours map onto, and the demo origin.",
+   "licence": "CC BY 4.0",
+   "notes": [
+    "air rows 2025-08-18T17:30:00+00:00 -> 2025-09-01T17:30:00+00:00 (inclusive)",
+    "origin 2025-09-01T17:30:00+00:00",
+    "weather hours read from the interim reanalysis layer: 318",
+    "weather hours filled from the Open-Meteo archive: 19 (2025-09-01 -> 2025-09-01), because the local reanalysis collection ends 2025-08-31 23:00 UTC"
+   ],
+   "path": "data/app/demo_inputs.parquet",
+   "produced_by": "python -m airquality app-data",
+   "retrieved": "2026-11-27T08:44:31+00:00",
+   "rows": 4050,
+   "selection_rule": "the 7-day origin selector plus the 168 h the lags reach back over, ending at the last observation",
+   "sha256": "9c11ce97831fc171410665a22146f2fc240d6409fb766c47cbdcb9b2c4e557c6",
+   "sources": [
+    {
+     "name": "air",
+     "url": "https://airquality.xkdr.org"
+    },
+    {
+     "name": "weather",
+     "url": "https://archive-api.open-meteo.com/v1/archive"
+    }
+   ]
+  },
+  {
+   "attribution": [
+    "India Air Quality Database, XKDR Forum, together with the sources, the Central Pollution Control Board's Continuous Ambient Air Quality Monitoring network and the US Department of State via AirNow.",
+    "Open-Meteo.com (ERA5 reanalysis), CC BY 4.0."
+   ],
+   "bytes": 338443,
+   "description": "A bounded slice of the frozen-window evaluation: the artefact's prediction, the persistence reference, the observation, the origin, the target hour, the horizon and the season.",
+   "licence": "CC BY 4.0",
+   "notes": [
+    "Predicted with the committed artefact through guard.final_test_frame; nothing was fitted and no evaluation statistic was recomputed.",
+    "h=12: 6617 rows, MAE 41.267, persistence MAE 57.129 (matches the published report)",
+    "h=24: 6586 rows, MAE 42.706, persistence MAE 47.972 (matches the published report)"
+   ],
+   "path": "data/app/evaluation_slice.parquet",
+   "produced_by": "python -m airquality app-data",
+   "retrieved": "2026-11-27T08:44:31+00:00",
+   "rows": 13203,
+   "selection_rule": "every row of the frozen window that the frozen artefact scores at h = 12 and h = 24 (no sampling); the other 22 horizons are in reports/final/final_evaluation.json and are not in this file",
+   "sha256": "df1801ec6ac866eebe0a737edfd519f26fe7a72e42f0f2ea0d098a5d942c28e4",
+   "sources": [
+    {
+     "name": "air",
+     "url": "https://airquality.xkdr.org"
+    },
+    {
+     "name": "weather",
+     "url": "https://archive-api.open-meteo.com/v1/archive"
+    }
+   ]
+  }
+ ],
+ "licences": {
+  "code": "MIT",
+  "data": "CC BY 4.0",
+  "open_meteo_attribution": "Open-Meteo.com (ERA5 reanalysis), CC BY 4.0.",
+  "open_meteo_url": "https://archive-api.open-meteo.com/v1/archive",
+  "xkdr_attribution": "India Air Quality Database, XKDR Forum, together with the sources, the Central Pollution Control Board's Continuous Ambient Air Quality Monitoring network and the US Department of State via AirNow.",
+  "xkdr_url": "https://airquality.xkdr.org"
+ },
+ "phase": "P8",
+ "statement": "Every file under data/app/ has an entry here. Nothing derived from the Vonter archive is committed (ODbL share-alike would infect the repository), and no file under this directory is raw data.",
+ "written_at": "2026-11-27T08:44:31+00:00"
+}

@@ -217,6 +217,30 @@ def build_parser() -> argparse.ArgumentParser:
         "conformal coverage, and the frozen artefact. Writes "
         "reports/final/final_evaluation.md and data/app/final_model.json.",
     )
+    app = subparsers.add_parser(
+        "app",
+        help="P8: launch the Streamlit app (offline, no key)",
+        description="Run app/streamlit_app.py. The app reads the committed artefacts under "
+        "data/app/ and reports/final/ only: it makes no network request and needs no key. "
+        "Bound to loopback by default, because the preview is on this machine.",
+    )
+    app.add_argument("--port", type=int, default=8501, help="port to bind (default 8501)")
+    app.add_argument(
+        "--address",
+        default="127.0.0.1",
+        help="bind address (default 127.0.0.1; never 0.0.0.0 on a desktop)",
+    )
+    app.add_argument(
+        "--headless", action="store_true", help="do not open a browser window"
+    )
+    subparsers.add_parser(
+        "app-data",
+        help="P8: rebuild data/app/ (demo inputs, evaluation slice, provenance)",
+        description="Write the bounded demonstration input, the frozen-window display "
+        "slice and the provenance sidecar under data/app/. Needs the interim layer and, "
+        "for the one day the local reanalysis lacks, one Open-Meteo archive request. "
+        "It fits nothing: the slice is predicted with the committed artefact.",
+    )
     return parser
 
 
@@ -265,6 +289,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "final":
         return _run_final_command(config)
+
+    if args.command == "app":
+        return _run_app_command(args, config)
+
+    if args.command == "app-data":
+        return _run_app_data_command(config)
 
     parser.print_help()
     return EXIT_BAD_INPUT
@@ -469,6 +499,46 @@ def _run_final_command(config: Config) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     print(final.describe(config))
     for path in final.run(config):
+        print(f"wrote {path}")
+    return EXIT_OK
+
+
+def _run_app_command(args: argparse.Namespace, config: Config) -> int:
+    """P8: hand the app to Streamlit.
+
+    Streamlit owns its own event loop and signal handling, so this is a subprocess rather
+    than an import: running ``streamlit run`` inside the CLI process would take over the
+    terminal and leave no clean exit code.
+    """
+    import subprocess
+
+    entry = config.paths.root / "app" / "streamlit_app.py"
+    if not entry.is_file():
+        print(f"error: {entry} does not exist", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    command = [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(entry),
+        "--server.address",
+        str(args.address),
+        "--server.port",
+        str(args.port),
+    ]
+    if args.headless:
+        command.extend(["--server.headless", "true"])
+    print(f"running: {' '.join(command)}")
+    return subprocess.call(command)
+
+
+def _run_app_data_command(config: Config) -> int:
+    """P8: rebuild the committed artefacts under ``data/app/``."""
+    from airquality.app import artefacts
+
+    print(artefacts.describe(config))
+    for path in artefacts.run(config):
         print(f"wrote {path}")
     return EXIT_OK
 

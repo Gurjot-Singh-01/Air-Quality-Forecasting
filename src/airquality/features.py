@@ -322,8 +322,17 @@ def _calendar(stamps: pd.DatetimeIndex, config: Config) -> pd.DataFrame:
 # --------------------------------------------------------------------------
 # weather blocks
 # --------------------------------------------------------------------------
-def _weather_frame(config: Config, series: str) -> pd.DataFrame:
-    weather = clean.read_interim_weather(config, series)
+def _weather_frame(
+    config: Config, series: str, frame: pd.DataFrame | None = None
+) -> pd.DataFrame:
+    """The weather series, from the interim layer unless a frame is supplied.
+
+    ``frame`` exists for the app (P8): it must serve the frozen model from committed
+    artefacts alone, with no ``data/interim`` layer on disk. Handing the weather block
+    in explicitly keeps the *builder* the same code path the model was trained with --
+    the alternative, a hand-rolled feature row in the app, is the trap P8 §4.2 names.
+    """
+    weather = clean.read_interim_weather(config, series) if frame is None else frame
     weather = weather.set_index(AIR_COLUMN)
     if weather.index.duplicated().any():
         raise FeatureError(f"weather/{series} has duplicate timestamps")
@@ -349,10 +358,16 @@ def _rename_weather(block: pd.DataFrame, prefix: str) -> pd.DataFrame:
 
 
 def weather_block(
-    config: Config, stamps: pd.DatetimeIndex, series: str = REANALYSIS_SERIES
+    config: Config,
+    stamps: pd.DatetimeIndex,
+    series: str = REANALYSIS_SERIES,
+    *,
+    frame: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """W1: reanalysis at the weather hour carrying each air hour (at or before ``t``)."""
-    return _rename_weather(_lookup(_weather_frame(config, series), stamps, config), "w1")
+    return _rename_weather(
+        _lookup(_weather_frame(config, series, frame), stamps, config), "w1"
+    )
 
 
 def forecast_block(
@@ -391,12 +406,17 @@ def build_features(
     config: Config | None = None,
     drop_long_lags: bool | None = None,
     w2_model: str | None = None,
+    weather: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Return one row per origin, with the tier's feature columns and the target.
 
     The returned frame is *unfiltered*: every hour of the input is an origin, and the
     target is NaN where it was not observed. Filtering by a split window is the
     caller's job (:func:`matrix`, or :mod:`airquality.splits`).
+
+    ``weather`` replaces the interim reanalysis with a caller-supplied frame of the
+    same shape (see :func:`weather_block`). It is the app's one seam to the model: no
+    column is renamed, reordered or computed differently.
     """
     config = config or load_config()
     plan = feature_plan(
@@ -437,7 +457,9 @@ def build_features(
     work = pd.concat([work, _calendar(stamps, config)], axis=1)
 
     if plan.uses_weather:
-        work = pd.concat([work, weather_block(config, stamps)], axis=1)
+        work = pd.concat(
+            [work, weather_block(config, stamps, frame=weather)], axis=1
+        )
     if plan.uses_forecast:
         work = pd.concat(
             [work, forecast_block(config, stamps, horizon=horizon, model=w2_model)], axis=1
@@ -496,6 +518,7 @@ def matrix(
     require_history: str | None = None,
     drop_long_lags: bool | None = None,
     w2_model: str | None = None,
+    weather: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """The feature matrix for one horizon and tier, optionally windowed by origin.
 
@@ -510,6 +533,7 @@ def matrix(
         config=config,
         drop_long_lags=drop_long_lags,
         w2_model=w2_model,
+        weather=weather,
     )
     mask = usable_mask(work, config, require_history=require_history)
     if window is not None:
