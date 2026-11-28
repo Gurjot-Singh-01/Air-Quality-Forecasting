@@ -3,8 +3,33 @@
 [![licence: MIT](https://img.shields.io/badge/code%20licence-MIT-blue.svg)](LICENSE)
 [![data: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-lightgrey.svg)](docs/data_sources.md)
 
-**Status: under construction.** The scaffold, configuration and I/O guards exist; data
-acquisition starts in P2. Nothing here is a live public-health service.
+**What this is.** Hourly PM2.5 forecasts 1–24 h ahead at CPCB Shadipur, Delhi (`site_113`),
+trained on 2015-03 → 2023-08 and evaluated once on the frozen window 2023-09-01 → 2024-08-31.
+A demonstration on a published archive — not a live public-health service, and nothing here is current.
+
+**Headline.** A ridge regression on lagged PM2.5 beats persistence on MAE at **24 of 24 horizons**:
+**41.27 vs 57.13 µg/m³ at h = 12**, **42.71 vs 47.97 at h = 24**; the 24-hour-mean exceedance
+(> 60 µg/m³) reaches **F1 0.954** at h = 24.
+
+**The honest headline.** On the frozen window the weather block is **not separable from noise** —
+every tier interval contains zero (h = 12: +0.233 [−0.113, +0.590]). Pollution history does the
+work; the four tiers exist to make that checkable.
+
+**Limitations.** One station, one year, one seed · the last observation is 2025-09-01 · 16.5 % of
+test-window rows are declined for a stale history, not imputed · no live feed, no deployment, CI
+has never run.
+
+**Run it.** `.\scripts\setup.ps1`, then `.\.venv\Scripts\python.exe -m airquality app` for the
+seven-page local app; `python -m airquality --help` for the pipeline (collect → clean → splits →
+features → benchmark → final → app-data).
+
+**Read more.** [Evaluation report](docs/evaluation_report.md) · [Model card](docs/model_card.md) ·
+[Final evaluation](reports/final/final_evaluation.md).
+
+![The app's Forecast page](docs/images/app_forecast.png)
+
+*The Forecast page on the demo origin: the model's 24 hourly predictions against persistence, with
+the declines and the staleness label the interface refuses to hide.*
 
 ## The question this project is built around
 
@@ -72,5 +97,4 @@ data/raw|interim|processed/   git-ignored data layers
 data/app/               small committed artefacts the app needs
 ```
 
-See `PROJECT_STATUS.md` for the current phase, decisions and logs, and `AGENTS.md` for the
-working rules.
+See `AGENTS.md` for the working rules.

@@ -16,6 +16,8 @@ CHANGELOG.md
 docs/progress/
 docs/gates/
 docs/learning/
+# Archived status history: local working notes, not part of the project.
+docs/archive/
 
 # ---- data layers: raw, interim and processed data never enter git ----
 data/raw/

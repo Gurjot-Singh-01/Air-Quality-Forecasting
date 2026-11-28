@@ -1,7 +1,8 @@
 # Rules for AI tools working on this repository
 
-1. Read `PROJECT_STATUS.md` before doing anything. Update it after every task. It is a
-   **local working note**: it lives on disk but is **not committed** (see rule 9).
+1. Read the **top block** of `PROJECT_STATUS.md` only; open `docs/archive/PROJECT_STATUS_history.md`
+   only when a task names it. Update the live file after every task. It is a **local working note**:
+   it lives on disk but is **not committed** (see rule 9).
 2. Do not start a phase that has not been approved; stop at the gates (Gate 0 plan, Gate 1 data source and station, Gate 2 final model, Gate 3 pre-release).
 3. Never use data after the forecast origin time `t` to build features. Never touch the final test set before the final-test phase (P7).
 4. Never claim something ran, passed or downloaded unless you ran it in this session. Label statements VERIFIED, ASSUMED or UNVERIFIED in `PROJECT_STATUS.md`.

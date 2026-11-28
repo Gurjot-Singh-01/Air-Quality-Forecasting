@@ -7,7 +7,7 @@ name = "airquality"
 version = "0.1.0"
 description = "Hourly PM2.5 forecasting for an Indian CPCB station: how far does pollution history alone get you, and what do weather forecasts add?"
 readme = "README.md"
-requires-python = ">=3.15"
+requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Gurjot Singh" }]
 # Versions are pinned in requirements.txt (the single lock file); this list only
