@@ -131,10 +131,12 @@ def overview() -> None:
 
     st.markdown("## The four limitations this app carries")
     st.markdown(
-        f"1. **The data is stale.** The last observation is {content.LAST_OBSERVATION_UTC} "
-        f"({content.LAST_OBSERVATION_IST}). This is a demonstration on archived data.\n"
-        "2. **The app's period is not the evaluation's.** The forecast starts in 2025; the "
-        "evaluated window ends 2024-08-31. A forecast here is not a test-set forecast and has "
+        f"1. **The data is stale.** The demonstration origin is "
+        f"{content.LAST_OBSERVATION_UTC} ({content.LAST_OBSERVATION_IST}), the archive's "
+        "edge. This is a demonstration on archived data.\n"
+        "2. **The app's period is not the evaluation's.** The forecast starts at the "
+        "archive's edge, in 2026; the evaluated window ends 2024-08-31. A forecast here is "
+        "not a test-set forecast and has "
         "no measured error. See *Data and limits*.\n"
         "3. **The data carries no warranty.** XKDR publishes it as received; the sentence is "
         "on *Data and limits*, verbatim.\n"
@@ -268,14 +270,56 @@ def _stations() -> pd.DataFrame:
     return station_map.load()
 
 
-def station_map_section(config: Config, observed: forecast.Observation) -> None:
+def scored_hour_note(
+    result: forecast.Forecast,
+    observed: forecast.Observation,
+    reading_time: pd.Timestamp,
+    reading_value: float,
+) -> str:
+    """What the forecast predicted for the hour the archive can now score -- and how far off.
+
+    The archive keeps moving. It now holds readings for some of the hours this forecast
+    predicted, so the forecast's own error is knowable for those hours. When the ringed
+    station's reading lands exactly on one of them, the page says what the model said, how
+    far off it was, how the trivial baseline compared, and how many of the predicted hours
+    cannot be checked at all. Every number here comes from the forecast, the observation
+    and the committed map file; nothing is typed in by hand.
+
+    Returns an empty string when the reading falls on no predicted hour.
+    """
+    offset = float((pd.Timestamp(reading_time) - result.origin) / pd.Timedelta(hours=1))
+    if not offset.is_integer():
+        return ""
+    horizon = int(offset)
+    if not 1 <= horizon <= len(result.predictions):
+        return ""
+    prediction = float(result.predictions[horizon - 1])
+    miss = prediction - reading_value
+    persistence_miss = observed.value_ug_m3 - reading_value
+    direction = "under-forecast" if miss < 0 else "over-forecast"
+    closer = "closer" if abs(persistence_miss) < abs(miss) else "further off"
+    unchecked = len(result.predictions) - 1
+    return (
+        f"That reading is the h = {horizon} hour of the forecast above: the archive holds "
+        f"{reading_value:.1f} µg/m³ for it and the forecast predicted {prediction:.1f} µg/m³, "
+        f"so the model {direction} it by {abs(miss):.1f} µg/m³, where the value one hour "
+        f"before the origin ({observed.value_ug_m3:.1f} µg/m³) was {closer}, at "
+        f"{abs(persistence_miss):.1f}. The forecast was issued {horizon} hours before the "
+        f"archive's last reading for this station, and the archive ends there, so the other "
+        f"{unchecked} hours it predicted cannot be checked at all."
+    )
+
+
+def station_map_section(
+    config: Config, observed: forecast.Observation, result: forecast.Forecast
+) -> None:
     """The Delhi station map: what the archive holds around the city, and when.
 
     Every count and date is read from ``data/app/delhi_stations.parquet``: the number of
-    stations, the reading timestamps and the band split. Nothing is typed, and the
-    vintage sentence exists because the archive has been back-filled since the forecast's
-    inputs were frozen -- the map's newest reading is later than the forecast's origin,
-    and the page says so rather than leaving two dates to argue with each other.
+    stations, the reading month and timestamps, and the band split. Nothing is typed, and
+    the vintage sentence exists because the map is the archive's newest *month* while the
+    forecast starts at the archive's newest *complete hour* -- the two dates can differ,
+    and the page says so rather than leaving them to argue with each other.
     """
     frame = _stations()
     counts = station_map.band_counts(frame)
@@ -285,7 +329,7 @@ def station_map_section(config: Config, observed: forecast.Observation) -> None:
 
     st.markdown(
         f"## The stations behind the city\n"
-        f"Each station's newest PM2.5 reading in the 2025-09 archive, **as of "
+        f"Each station's newest PM2.5 reading in the {newest:%Y-%m} archive, **as of "
         f"{newest:%Y-%m-%d}** — {len(frame)} stations inside the Delhi box, coloured by "
         "their CPCB band."
     )
@@ -302,9 +346,8 @@ def station_map_section(config: Config, observed: forecast.Observation) -> None:
         + ", ".join(
             f"{row['band']} {int(row['stations'])}" for _, row in counts.iterrows()
         )
-        + f". The archive has been back-filled since this page's forecast inputs were "
-        f"frozen, so the map reaches {newest:%Y-%m-%d} while the forecast starts "
-        f"{origin:%Y-%m-%d %H:%M} UTC."
+        + f". The map reads the archive's newest month with rows; the forecast above "
+        f"starts at its newest complete hour, {origin:%Y-%m-%d %H:%M} UTC."
     )
 
     # Two numbers for the ringed station sit on this page; say how they differ rather than
@@ -312,23 +355,39 @@ def station_map_section(config: Config, observed: forecast.Observation) -> None:
     ringed = frame.loc[frame["station_id"] == station_map.HIGHLIGHT_STATION]
     if not ringed.empty:
         row = ringed.iloc[0]
-        if pd.Timestamp(row["observed_utc"]) != observed.timestamp_utc:
+        reading_time = pd.Timestamp(row["observed_utc"])
+        if reading_time != observed.timestamp_utc:
             st.caption(
                 f"The ringed station reads {float(row['value_ug_m3']):.1f} µg/m³ here "
-                f"({pd.Timestamp(row['observed_utc']):%Y-%m-%d %H:%M} UTC), later than the "
+                f"({reading_time:%Y-%m-%d %H:%M} UTC), later than the "
                 f"{observed.value_ug_m3:.1f} µg/m³ at "
                 f"{observed.timestamp_utc:%Y-%m-%d %H:%M} UTC the forecast above starts "
-                "from: the map is the archive's newest reading, the forecast is the frozen "
-                "record's last observation."
+                "from: the map is each station's newest reading in the archive's newest "
+                "month, the forecast starts at the newest hour whose previous week is "
+                "complete."
             )
+            note = scored_hour_note(
+                result, observed, reading_time, float(row["value_ug_m3"])
+            )
+            if note:
+                st.caption(note)
 
 
 def reliability_line(evaluation: dict[str, Any]) -> str:
-    """The one-line reliability statement, from the published per-horizon numbers."""
+    """The one-line reliability statement, from the published per-horizon numbers.
+
+    The window is named in the sentence itself: these numbers are the frozen
+    evaluation's, and the Forecast page shows a forecast from a different period, so a
+    reader must not read "41.27 µg/m³ off" as a statement about the forecast above it.
+    """
     twelve = tables.headline(evaluation, 12)
     twentyfour = tables.headline(evaluation, 24)
+    window = str(evaluation.get("frozen_window", {}).get("local_dates", "")).strip()
     return content.reliability_sentence(
-        twelve["mae"], twelve["persistence_mae"], twentyfour["bias"]
+        twelve["mae"],
+        twelve["persistence_mae"],
+        twentyfour["bias"],
+        window,
     )
 
 
@@ -369,8 +428,8 @@ def forecast_page() -> None:
   <div style="margin-top:10px;font-size:1rem">{content.BAND_DESCRIPTIONS[label]}</div>
   <div style="margin-top:6px;font-size:.88rem;opacity:.75">
     Observed {observed.timestamp_utc:%Y-%m-%d %H:%M} UTC ({local_stamp:%Y-%m-%d %H:%M} IST),
-    about {days:,.0f} days ({months:.0f} months) old. This is an archived observation, not current
-    conditions.
+    about {days:,.0f} days ({months:.0f} {"month" if round(months) == 1 else "months"}) old.
+    This is an archived observation, not current conditions.
   </div>
 </div>""",
         unsafe_allow_html=True,
@@ -511,7 +570,7 @@ def forecast_page() -> None:
         )
 
     # 5. The station map, below the four required blocks so it cannot crowd the first read.
-    station_map_section(config, observed)
+    station_map_section(config, observed, result)
 
     with st.expander("Issue time and the decline rule"):
         st.caption(
@@ -531,9 +590,9 @@ def forecast_page() -> None:
         declined = int((clock["status"] == "declined").sum())
         st.write(
             f"Over the last {data.SELECTOR_DAYS} days, **{served} of {served + declined}** "
-            f"origins are served and **{declined}** are declined — every one of them because "
-            "`lag_168` falls in a gap in the record. The boundary moves with the gaps, which "
-            "is why this table is computed rather than asserted."
+            f"origins are served and **{declined}** are declined — every one of them because a "
+            "lag the model needs falls in a gap in the record. The boundary moves with the "
+            "gaps, which is why this table is computed rather than asserted."
         )
         if not result.ok:
             st.write(
@@ -798,8 +857,9 @@ def limits_page() -> None:
     st.warning(content.TWO_PERIODS, icon="⚠️")
     st.markdown(f"- **Evaluation window:** {content.EVALUATION_PERIOD}")
     st.markdown(
-        f"- **App period:** a demonstration forecast from the last observation, "
-        f"{content.LAST_OBSERVATION_UTC} ({content.LAST_OBSERVATION_IST})."
+        f"- **App period:** a demonstration forecast from the archive's edge, "
+        f"{content.LAST_OBSERVATION_UTC} ({content.LAST_OBSERVATION_IST}): the newest hour "
+        "whose previous 168 hours are complete."
     )
     st.write(
         "The model was fitted on data before the evaluation window and evaluated once on it. "
@@ -808,9 +868,11 @@ def limits_page() -> None:
 
     st.markdown("## Staleness")
     st.write(
-        f"The record's last observation is {content.LAST_OBSERVATION_UTC}. The app is a "
-        "demonstration on archived data, not a live service: it makes no network request and "
-        "needs no API key."
+        f"The archive's edge for this station is {content.LAST_OBSERVATION_UTC}: the "
+        "newest hour whose previous 168 hours are complete. The record holds a few more "
+        "hours after it, but with gaps, so the model cannot start there. The app is a "
+        "demonstration on archived data, not a live service: it makes no network request "
+        "and needs no API key."
     )
 
     st.markdown("## One station, one city")

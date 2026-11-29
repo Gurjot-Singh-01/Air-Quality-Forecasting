@@ -8,24 +8,32 @@ How it collects
 ---------------
 The station list is already on disk (``data/raw/xkdr/stations.json``, written by
 :func:`airquality.collect_air.collect`), so nothing is re-fetched for the catalogue. Every
-station inside the Delhi box is asked for **one parameter, one month**: PM2.5 in
-2025-09, through :func:`airquality.collect_air.fetch_month`, which is the project's only
-XKDR client and already enforces the two traps this API has -- a multi-station query
-returns HTTP 200 with zero rows, and a query over the 10,000-row cap returns HTTP 200
-with ``x-truncated: true``. One request per station, a politeness pause between them.
+station inside the Delhi box is asked for **one parameter, one month**: PM2.5 in the
+archive's newest month with rows, through :func:`airquality.collect_air.fetch_month`, which
+is the project's only XKDR client and already enforces the two traps this API has -- a
+multi-station query returns HTTP 200 with zero rows, and a query over the 10,000-row cap
+returns HTTP 200 with ``x-truncated: true``. One request per station, a politeness pause
+between them.
+
+Which month
+-----------
+The month is **discovered, not typed**: the archive moves, and a hard-coded month silently
+pins the map to an old vintage. :func:`newest_month` probes back from the current month with
+the primary station (the one the forecast is for) until a month returns rows, and uses that
+month. On 2026-11-29 that is 2026-11; on 2026-11-23 the same rule would have found 2025-09,
+because the archive had only then been back-filled to the end of that month.
 
 Which reading is kept
 ---------------------
-Each station's newest reading in the month, as the brief asks. A station with no PM2.5
-row in the month is **skipped and named**, not filled in.
+Each station's newest reading in that month. A station with no PM2.5 row in the month is
+**skipped and named**, not filled in.
 
-One finding this run recorded: the archive has been **back-filled**. When the project's
-layers were collected (2026-11-23) site_113 had 24 PM2.5 rows in 2025-09 and the
-catalogue said its last reading was 2025-09-01; today the same month returns 702 rows
-through 2025-09-30, and every station in the box that reports at all reaches the same
-last hour. So the month now spans the whole of September, the map's newest reading is
-2025-09-30 rather than 2025-09-01, and the provenance notes record both the month's real
-last timestamp and the fact that the app's frozen inputs end at the older observation.
+Two vintages, both stated
+-------------------------
+The map and the forecast read the same moving archive at different grains: the map is each
+station's newest reading in the newest **month**, while the app's forecast starts at the
+newest **hour** whose previous 168 hours are complete. The provenance notes carry both, and
+the Forecast page states both rather than letting two dates argue.
 """
 
 from __future__ import annotations
@@ -47,8 +55,9 @@ from airquality.config import PROJECT_ROOT, Config, load_config
 LATITUDE_RANGE = (28.4, 28.9)
 LONGITUDE_RANGE = (76.8, 77.6)
 
-#: One month, one parameter: the archive's last month of coverage.
-YEAR, MONTH = 2025, 9
+#: How far back the search for a month with rows may walk. Three years is far more than
+#: the archive has ever needed; the bound exists so a silent outage fails loudly.
+PROBE_MONTHS = 36
 
 PARAMETER = "PM2.5"
 STATIONS_CACHE = PROJECT_ROOT / "data" / "raw" / "xkdr" / collect_air.STATIONS_CACHE
@@ -66,13 +75,17 @@ COLUMNS = (
     "band_colour",
 )
 
-SELECTION_RULE = (
-    "every station in data/raw/xkdr/stations.json inside lat "
-    f"{LATITUDE_RANGE[0]}-{LATITUDE_RANGE[1]}, lon "
-    f"{LONGITUDE_RANGE[0]}-{LONGITUDE_RANGE[1]}; each station's newest PM2.5 reading in "
-    f"{YEAR}-{MONTH:02d}; stations with no PM2.5 row in the month are named as skipped "
-    "and not written"
-)
+
+def selection_rule(year: int, month: int) -> str:
+    """The one-sentence rule the provenance entry carries."""
+    return (
+        "every station in data/raw/xkdr/stations.json inside lat "
+        f"{LATITUDE_RANGE[0]}-{LATITUDE_RANGE[1]}, lon "
+        f"{LONGITUDE_RANGE[0]}-{LONGITUDE_RANGE[1]}; each station's newest PM2.5 reading in "
+        f"{year}-{month:02d}, the archive's newest month with rows (probed back from the "
+        "current month, never typed); stations with no PM2.5 row in the month are named as "
+        "skipped and not written"
+    )
 
 
 def station_catalogue(path: Path = STATIONS_CACHE) -> dict[str, dict[str, Any]]:
@@ -104,6 +117,43 @@ def selected(catalogue: dict[str, dict[str, Any]]) -> list[tuple[str, dict[str, 
     return sorted(chosen, key=lambda item: item[0])
 
 
+def newest_month(
+    config: Config,
+    *,
+    api_key_value: str,
+    session: Any = None,
+    months_to_probe: int = PROBE_MONTHS,
+) -> tuple[int, int, pd.DataFrame, dict[str, Any]]:
+    """The archive's newest month that holds rows, probed back from the current month.
+
+    The primary station is the probe: it is the station the model forecasts for, so a month
+    it has no row in is not a month worth mapping. The frame and response record come back
+    with the month, so the collection loop does not request the same month twice.
+    """
+    station_id = config.station_primary.station_id
+    now = pd.Timestamp.now(tz="UTC")
+    year, month = int(now.year), int(now.month)
+    tried: list[str] = []
+    for _ in range(months_to_probe):
+        frame, record = collect_air.fetch_month(
+            config,
+            station_id,
+            PARAMETER,
+            year,
+            month,
+            api_key_value=api_key_value,
+            session=session,
+        )
+        if not frame.empty:
+            return year, month, frame, record
+        tried.append(f"{year}-{month:02d}")
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+    raise artefacts.ArtefactError(
+        f"{station_id} returned no {PARAMETER} rows in any of the last {months_to_probe} "
+        f"months ({tried[0]} back to {tried[-1]})"
+    )
+
+
 def newest_reading(frame: pd.DataFrame) -> pd.Series | None:
     """The station's newest finite reading in the month, or ``None``.
 
@@ -131,23 +181,42 @@ def collect(
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Request every station in the box and build the one-row-per-station frame.
 
-    Returns the frame and the facts the report and the provenance entry need: how many
-    stations were requested, how many returned a reading, which were skipped, the
-    archive's own newest timestamp in the month, and the band counts.
+    Returns the frame and the facts the report and the provenance entry need: the month
+    that was found, how many stations were requested, how many returned a reading, which
+    were skipped, the archive's own newest timestamp in the month, and the band counts.
     """
     config = config or load_config()
     key = api_key_value or io.api_key()
     delay = float(config.api.get("request_delay_seconds", 0.0) if pause is None else pause)
 
     chosen = selected(station_catalogue())
+    primary_id = config.station_primary.station_id
+    probed_from = pd.Timestamp.now(tz="UTC").strftime("%Y-%m")
+    year, month, primary_frame, primary_record = newest_month(
+        config, api_key_value=key, session=session
+    )
+    if delay > 0:
+        time.sleep(delay)
+
     rows: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
     archive_last: pd.Timestamp | None = None
 
-    for index, (station_id, metadata) in enumerate(chosen):
-        frame, record = collect_air.fetch_month(
-            config, station_id, PARAMETER, YEAR, MONTH, api_key_value=key, session=session
-        )
+    for station_id, metadata in chosen:
+        if station_id == primary_id:
+            frame, record = primary_frame, primary_record
+        else:
+            frame, record = collect_air.fetch_month(
+                config,
+                station_id,
+                PARAMETER,
+                year,
+                month,
+                api_key_value=key,
+                session=session,
+            )
+            if delay > 0:
+                time.sleep(delay)
         if not frame.empty:
             month_last = io.to_utc(frame, "collected_at").max()
             if archive_last is None or month_last > archive_last:
@@ -179,8 +248,6 @@ def collect(
                     "band_colour": colour,
                 }
             )
-        if index + 1 < len(chosen) and delay > 0:
-            time.sleep(delay)
 
     frame = pd.DataFrame(rows, columns=list(COLUMNS))
     if frame.empty:
@@ -192,6 +259,9 @@ def collect(
 
     counts = frame["band_label"].value_counts()
     facts = {
+        "year": year,
+        "month": month,
+        "probed_from": probed_from,
         "requested": len(chosen),
         "returned": int(len(frame)),
         "skipped": skipped,
@@ -214,6 +284,7 @@ def write(
     provenance_path = directory / data.PROVENANCE_NAME
     payload = json.loads(provenance_path.read_text(encoding="utf-8"))
     skipped = facts["skipped"]
+    year, month = facts["year"], facts["month"]
     notes = [
         f"stations requested: {facts['requested']}; returned a reading: {facts['returned']}; "
         f"skipped: {len(skipped)}",
@@ -221,12 +292,11 @@ def write(
         + ", ".join(f"{label} {count}" for label, count in facts["band_counts"].items()),
         f"reading timestamps {facts['oldest']} -> {facts['newest']} "
         "(each station's newest reading in the month)",
-        f"the archive's newest timestamp in {YEAR}-{MONTH:02d} on this run: "
-        f"{facts['archive_last']}",
-        "the archive has been back-filled since the project's layers were collected: the "
-        "catalogue still says 2025-09-01, the frozen app inputs end at "
-        f"{data.DEMO_ORIGIN_UTC.isoformat()}, and this month now carries rows through "
-        f"{facts['archive_last']}",
+        f"the archive's newest month on this run: {year}-{month:02d}, found by probing back "
+        f"from {facts['probed_from']}; its newest timestamp is {facts['archive_last']}",
+        f"the app's demonstration origin is {data.DEMO_ORIGIN_UTC.isoformat()}, the newest "
+        "hour whose previous 168 h are complete: the map is the archive's newest month and "
+        "the forecast starts at its newest complete hour, so the Forecast page states both",
     ]
     if skipped:
         notes.append(
@@ -243,7 +313,7 @@ def write(
         licence=artefacts.LICENCE,
         produced_by="python scripts/collect_station_map.py",
         rows=int(len(frame)),
-        selection_rule=SELECTION_RULE,
+        selection_rule=selection_rule(year, month),
         retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
         notes=notes,
     )
@@ -275,6 +345,8 @@ def main() -> int:
         "rows": int(len(frame)),
         "bytes": entry["bytes"],
         "sha256": entry["sha256"],
+        "month": f"{facts['year']}-{facts['month']:02d}",
+        "probed_from": facts["probed_from"],
         "stations_requested": facts["requested"],
         "stations_returned": facts["returned"],
         "stations_skipped": len(facts["skipped"]),

@@ -8,10 +8,10 @@ the committed files and never runs this. Four things are produced, three of them
     rows (the origin plus the 168 hours its lags reach back over, plus six further days
     so the seven-day origin selector never runs out of input), the W1 reanalysis weather
     those hours map onto, and the origin itself. The air rows are the cleaned layer; the
-    weather is the cleaned reanalysis layer, **filled for 2025-09-01 from the Open-Meteo
-    archive** because the local reanalysis collection ends at 2025-08-31 23:00 UTC. The
-    fill is recorded in the sidecar: a forecast that quietly inherited a missing input
-    would be the thing this project spends its time preventing.
+    weather is the cleaned reanalysis layer, which now runs past the origin; any hour the
+    interim layer cannot serve is filled from the Open-Meteo archive and recorded in the
+    sidecar, because a forecast that quietly inherited a missing input would be the thing
+    this project spends its time preventing.
 
 ``evaluation_slice.parquet``
     The bounded slice the Evaluation page charts: **every scored row of the frozen
@@ -447,7 +447,8 @@ def provenance_payload(
             rows=demo_facts["tidy_rows"],
             selection_rule=(
                 f"the {data.SELECTOR_DAYS}-day origin selector plus the {data.HISTORY_HOURS} h "
-                "the lags reach back over, ending at the last observation"
+                "the lags reach back over, ending at the newest hour whose previous week "
+                "the archive completes"
             ),
             retrieved=datetime.now(UTC).isoformat(timespec="seconds"),
             notes=[
@@ -457,7 +458,7 @@ def provenance_payload(
                 (
                     f"weather hours filled from the Open-Meteo archive: {weather['filled_hours']} "
                     f"({weather['filled_range'][0]} -> {weather['filled_range'][1]}), because the "
-                    "local reanalysis collection ends 2025-08-31 23:00 UTC"
+                    "local reanalysis layer does not reach them"
                     if weather["filled_hours"]
                     else "no weather hour needed filling from the archive"
                 ),

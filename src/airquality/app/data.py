@@ -34,11 +34,14 @@ import pandas as pd
 from airquality import final
 from airquality.config import Config, load_config
 
-#: The last observation in the record, and the app's demonstration origin.
+#: The app's demonstration origin: the newest hour whose previous week the archive completes.
 #:
-#: 2025-09-01 23:00 IST. The record's last *observed* air hour; it is a fact about the
-#: data, not a choice, and every page that shows a forecast states it.
-DEMO_ORIGIN_UTC = pd.Timestamp("2025-09-01 17:30:00", tz="UTC")
+#: 2026-11-08 19:00 IST. The archive's last reading for this station is 2026-11-08 16:30
+#: UTC, but the model needs 168 continuous hours behind the origin and 12 of the last 49
+#: are real gaps in the record, so the newest servable hour -- the archive's edge -- is
+#: 2026-11-08 13:30 UTC. It is a fact about the data, not a choice, and every page that
+#: shows a forecast states it.
+DEMO_ORIGIN_UTC = pd.Timestamp("2026-11-08 13:30:00", tz="UTC")
 
 #: The frozen evaluation window (local dates), which is **not** the app's period.
 EVALUATION_WINDOW = ("2023-09-01", "2024-08-31")

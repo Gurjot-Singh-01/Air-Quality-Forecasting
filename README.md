@@ -15,7 +15,7 @@ A demonstration on a published archive — not a live public-health service, and
 every tier interval contains zero (h = 12: +0.233 [−0.113, +0.590]). Pollution history does the
 work; the four tiers exist to make that checkable.
 
-**Limitations.** One station, one year, one seed · the last observation is 2025-09-01 · 16.5 % of
+**Limitations.** One station, one year, one seed · the archive's edge is 2026-11-08 · 16.5 % of
 test-window rows are declined for a stale history, not imputed · no live feed, no deployment, CI
 has never run.
 

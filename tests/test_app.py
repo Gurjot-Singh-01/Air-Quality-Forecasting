@@ -113,17 +113,20 @@ def test_the_demo_origin_forecasts_and_an_incomplete_history_is_declined(config)
     assert served.status == "ok"
     assert served.missing == ()
     assert np.isfinite(served.predictions).all()
-    assert served.origin_value == pytest.approx(22.2, abs=1e-4)
-    assert served.hours_since_observation == 0.0
+    # The origin hour itself is a gap on this record, so the newest observation is one
+    # hour earlier; the 168-hour history the model needs is complete all the same.
+    assert served.origin_value == pytest.approx(175.58, abs=1e-2)
+    assert served.hours_since_observation == 1.0
+    assert served.last_observation == inputs.origin - pd.Timedelta(hours=1)
 
-    # Eleven hours earlier the previous week is incomplete: lag_168 is missing and the
-    # model must refuse, naming the column.
+    # Eleven hours earlier a short lag falls in a gap, and the model must refuse, naming
+    # the column rather than imputing it.
     earlier = inputs.origin - pd.Timedelta(hours=11)
     declined = forecast.forecast(
         config, inputs, earlier, payload=payload, design_table=design
     )
     assert declined.status == "declined"
-    assert "lag_168" in declined.missing
+    assert "lag_12" in declined.missing
     assert "previous week" in declined.reason
     assert len(declined.predictions) == 0
     assert declined.table().empty
@@ -376,7 +379,7 @@ def test_the_seven_pages_exist_and_the_warranty_is_verbatim():
         "which themselves label readings preliminary and not fully validated, and it has "
         "not been validated by XKDR for regulatory, legal or health decisions."
     )
-    assert "2025-09-01" in content.STALE_BANNER
+    assert "2026-11-08" in content.STALE_BANNER
     assert "not a test-set forecast" in content.TWO_PERIODS
     assert "must not be used to decide whether to go outside" in content.NO_HEALTH_ADVICE
 
@@ -472,14 +475,18 @@ def test_the_forecast_page_numbers_come_from_the_committed_artefacts(config):
 
     # Hero: the last observed value, its band, and an age computed from the record.
     observed = forecast.observed_last(inputs)
-    assert observed.timestamp_utc == result.last_observation == inputs.origin
+    # The origin hour is a gap on this record: the newest observation is one hour earlier.
+    assert observed.timestamp_utc == result.last_observation == pd.Timestamp(
+        "2026-11-08 12:30", tz="UTC"
+    )
+    assert result.origin == inputs.origin
     assert observed.value_ug_m3 == pytest.approx(float(result.origin_value), abs=1e-6)
     label, colour, lower, upper = bands.band(observed.value_ug_m3)
-    assert (label, lower, upper) == ("Good", 0.0, 30.0)
-    assert colour == "#00E400" and content.BAND_DESCRIPTIONS[label]
+    assert (label, lower, upper) == ("Very Poor", 120.0, 250.0)
+    assert colour == "#800080" and content.BAND_DESCRIPTIONS[label]
     fixed_now = pd.Timestamp("2026-11-28 00:00", tz="UTC")
-    assert observed.age_days(now=fixed_now) == pytest.approx(452.27, abs=0.01)
-    assert round(observed.age_months(now=fixed_now)) == 15
+    assert observed.age_days(now=fixed_now) == pytest.approx(19.48, abs=0.01)
+    assert round(observed.age_months(now=fixed_now)) == 1
 
     # Chart: the published 90 % block-conformal half-widths, and the clip at zero.
     widths = forecast.half_widths(evaluation)
@@ -497,21 +504,20 @@ def test_the_forecast_page_numbers_come_from_the_committed_artefacts(config):
     ]
 
     caption = pages.clip_caption(frame, widths)
-    assert "negative at h = 8 and h = 9" in caption
-    assert "clipped to zero for display" in caption
+    assert "produced no negative value" in caption
     assert f"{widths['short']:.2f}" in caption and f"{widths['long']:.2f}" in caption
 
     # Lowest-exposure card: only the hours whose raw prediction is possible. A clipped
     # zero is a model failure, not clean air, so it must not be offered as the lowest
     # exposure -- the card names the hours it leaves out.
     low = pages.lowest_hours(frame, 3)
-    assert list(low["horizon"]) == [7, 10, 11]
+    assert list(low["horizon"]) == [19, 20, 21]
     assert low["display"].min() >= 0.0
-    assert 8 not in list(low["horizon"]) and 9 not in list(low["horizon"])
-    assert low["half_width"].max() == pytest.approx(widths["short"])
-    note = pages.impossible_note(frame)
-    assert "h = 8 and h = 9" in note
-    assert "negative" in note and "left out of this card" in note
+    assert low["display"].idxmin() == 1
+    assert low["half_width"].max() == pytest.approx(widths["long"])
+    # Every raw prediction here is a concentration a station can report, so the card
+    # leaves nothing out and says nothing about impossible values.
+    assert pages.impossible_note(frame) == ""
 
 
 def test_the_reliability_line_is_computed_from_the_published_numbers(config):
@@ -579,7 +585,7 @@ def test_the_station_map_artefact_is_committed_and_banded_from_its_values(config
     assert frame["latitude"].between(28.4, 28.9).all()
     assert frame["longitude"].between(76.8, 77.6).all()
     assert frame["observed_utc"].between(
-        pd.Timestamp("2025-09-01", tz="UTC"), pd.Timestamp("2025-10-01", tz="UTC")
+        pd.Timestamp("2026-11-01", tz="UTC"), pd.Timestamp("2026-12-01", tz="UTC")
     ).all()
 
     # The stored band is the band its own value falls in -- the join is checked, not trusted.
@@ -653,3 +659,74 @@ def test_the_station_map_chart_is_offline_and_marks_the_model_station(config):
     caption = _layer_values(spec, label)[0]["label"]
     assert "the station the forecast is for" in caption
     assert station_map.HIGHLIGHT_STATION in caption
+
+
+def test_the_page_states_what_the_forecast_predicted_for_the_hour_the_archive_can_score(
+    config,
+):
+    """The archive has moved on: the forecast's own error is knowable for some hours.
+
+    The ringed station's committed reading lands exactly on one of the forecast's 24
+    target hours, so the page can say what the model predicted for it, how far off it
+    was, how the trivial baseline compared, and that the other hours cannot be checked
+    at all. A reader must not be left to infer that from two numbers on one page.
+    """
+    inputs = data.load_demo_inputs(config)
+    payload = data.load_model(config)
+    design = forecast.design(config, inputs, payload=payload)
+    result = forecast.forecast(
+        config, inputs, inputs.origin, payload=payload, design_table=design
+    )
+    frame = station_map.load(config)
+    ringed = frame.loc[frame["station_id"] == station_map.HIGHLIGHT_STATION].iloc[0]
+    reading_time = pd.Timestamp(ringed["observed_utc"])
+    reading_value = float(ringed["value_ug_m3"])
+
+    note = pages.scored_hour_note(
+        result, forecast.observed_last(inputs), reading_time, reading_value
+    )
+    assert note, "the ringed reading must land on a predicted hour for this test to mean anything"
+
+    # The horizon is derived, not typed: the reading is the origin plus a whole number
+    # of hours, and it must be one the forecast actually made.
+    horizon = int((reading_time - result.origin) / pd.Timedelta(hours=1))
+    assert 1 <= horizon <= len(result.predictions)
+    prediction = float(result.predictions[horizon - 1])
+
+    assert f"h = {horizon}" in note
+    assert f"{prediction:.1f}" in note
+    assert f"{reading_value:.1f}" in note
+    assert "under-forecast" in note or "over-forecast" in note
+    assert f"{abs(prediction - reading_value):.1f}" in note
+    # The baseline the published skill is measured against is named in the same breath.
+    assert "one hour before the origin" in note
+    # And the hours the archive cannot score are counted, not glossed over.
+    assert f"{len(result.predictions) - 1} hours" in note
+
+    # A reading that falls on no predicted hour produces no sentence at all.
+    assert (
+        pages.scored_hour_note(
+            result,
+            forecast.observed_last(inputs),
+            result.origin + pd.Timedelta(minutes=17),
+            reading_value,
+        )
+        == ""
+    )
+    assert (
+        pages.scored_hour_note(
+            result,
+            forecast.observed_last(inputs),
+            result.origin + pd.Timedelta(hours=len(result.predictions) + 1),
+            reading_value,
+        )
+        == ""
+    )
+
+
+def test_the_reliability_line_names_the_window_its_numbers_belong_to(config):
+    """Those numbers are the frozen evaluation's, and the page shows another period."""
+    evaluation = data.load_evaluation(config)
+    line = pages.reliability_line(evaluation)
+    assert line.startswith(f"On the frozen window {evaluation['frozen_window']['local_dates']},")
+    assert "2023-09-01" in line and "2024-08-31" in line

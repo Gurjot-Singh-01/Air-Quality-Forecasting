@@ -29,10 +29,11 @@ not of this pipeline.
 
 ## Known limitations
 
-- The archive is stale: the station's last reading is 2025-09-01, so forecasts are
-  demonstrations on historical data, not current conditions.
+- The archive is stale: the newest hour whose previous 168 hours are complete is
+  2026-11-08 13:30 UTC (the archive's edge), so forecasts are demonstrations on historical
+  data, not current conditions.
 - **The app and the evaluation are on different periods.** The app's demonstration forecast
-  runs from the last available observation (2025-09-01), while the evaluated test set ends
+  runs from the archive's edge (2026-11-08), while the evaluated test set ends
   2024-08-31. A forecast shown in the app is not a test-set forecast, and its accuracy is not
   a test-set metric; the Data-and-limits page (P8) must say so plainly instead of letting the
   two be conflated.

@@ -253,10 +253,15 @@ def forecast(
     missing = missing_columns(row, payload)
     order = sorted(int(entry["horizon"]) for entry in payload["entries"])
     hours_since = float(row["hours_since_observation"])
+    last_observation = _last_observation(inputs, origin)
     origin_value = float(row["value"]) if "value" in row else float("nan")
     if not np.isfinite(origin_value):
-        origin_value = float(inputs.air.loc[inputs.air["timestamp_utc"] == origin, "value"].iloc[0])
-    last_observation = _last_observation(inputs, origin)
+        # The origin hour can itself be a gap: the model needs the previous 168 hours, not
+        # the origin reading. Report the newest observed value at or before it, so the
+        # number the page shows is a reading the record actually holds.
+        origin_value = float(
+            inputs.air.loc[inputs.air["timestamp_utc"] == last_observation, "value"].iloc[0]
+        )
     complete = None if missing else origin
     return Forecast(
         origin=origin,

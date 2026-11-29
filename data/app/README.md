@@ -4,17 +4,17 @@ Everything here is small, derived, committed and **CC BY 4.0**. The app reads th
 and `reports/final/final_evaluation.json`; it reads no `data/raw`, `data/interim` or
 `data/processed` file, calls no API and needs no key.
 
-**The four data files total 452,770 bytes** of a 5,242,880-byte (5 MB) budget; the whole
-directory, this README included, is 468,862 bytes (458 KB). That closes the 5 MB open
+**The four data files total 453,890 bytes** of a 5,242,880-byte (5 MB) budget; the whole
+directory, this README included, is 469,926 bytes (459 KB). That closes the 5 MB open
 condition from the first gate. `provenance.json` records the directory total as measured when it was
 written, and the app's Reproduce page measures it again at runtime.
 
 | File | Bytes | Rows | SHA-256 |
 |---|---|---|---|
 | `final_model.json` | 91,292 | 24 entries | `2603b784aabd8ce54da92b87a8dbc4d9acd368ed233b82aaca4acd6d3e23d564` |
-| `demo_inputs.parquet` | 15,444 | 4,050 | `9c11ce97831fc171410665a22146f2fc240d6409fb766c47cbdcb9b2c4e557c6` |
+| `demo_inputs.parquet` | 15,113 | 4,050 | `e77bac809bcc1be256477363dde3c0b2ece9db557039ee79f4a40530a9d82164` |
 | `evaluation_slice.parquet` | 338,443 | 13,203 | `df1801ec6ac866eebe0a737edfd519f26fe7a72e42f0f2ea0d098a5d942c28e4` |
-| `delhi_stations.parquet` | 7,591 | 53 | `5c65a6d5dbc4a5284d7905027104c581c5f09bc0a16c2c91d54a0202be488660` |
+| `delhi_stations.parquet` | 9,042 | 87 | `657cd41333c0156eca03e4f3a26de833df9981f7319400a52c59e2f8669b5138` |
 | `provenance.json` | — | 4 entries | (the sidecar; it carries the hashes above) |
 
 `provenance.json` is the licence record: one entry per committed **data** file, with its
@@ -28,9 +28,11 @@ python -m airquality app-data              # the model slice, the demo inputs, t
 python scripts/collect_station_map.py      # the station map: one XKDR request per station
 ```
 
-`app-data` needs the interim layer, and it makes **one** Open-Meteo archive request (see
-`demo_inputs.parquet` below). The collector needs the XKDR key in `.env` and makes 55
-requests of one station and one month each; it rewrites its own provenance entry. Neither
+`app-data` needs the interim layer and makes **no** network request: the reanalysis now
+covers every weather hour the demo needs (see `demo_inputs.parquet` below). The collector
+needs the XKDR key in `.env` and makes one request per station in the Delhi box, 87 of them
+on 2026-11-29, plus one probe to find the archive's newest month; it rewrites its own
+provenance entry. Neither
 fits anything: the evaluation slice is predicted with the
 committed artefact.
 
@@ -82,18 +84,21 @@ have different columns and a wide frame would be mostly nulls with a fragile dty
 
 What it contains:
 
-* **337 air hours**, `2025-08-18 17:30 UTC` → `2025-09-01 17:30 UTC`: the origin (the
-  record's last observation), the **168 hours** the lags and windows reach back over, and
-  six further days of padding so the seven-day origin selector never runs out of input
-  inside the file. Each hour carries `pm25` and the five QC flags the builder reads
-  (`is_missing`, `is_sentinel`, `is_stuck`, `is_out_of_range`, `is_imputed`).
-* **337 weather hours**, the W1 reanalysis at or before each of those origin hours.
-  **318 of them come from the local interim reanalysis layer; 19 (2025-09-01 00:00 → 18:00
-  UTC) were filled once from the Open-Meteo archive**, because the local reanalysis
-  collection ends 2025-08-31 23:00 UTC. The fill is recorded in `provenance.json`: without
-  it the frozen W1 model would decline at its own demo origin for a reason that is an
-  artefact of collection rather than a fact about the data. Nothing else was touched.
-* **One `origin` row**: `2025-09-01T17:30:00+00:00`, so the file alone carries the origin.
+* **337 air hours**, `2026-10-25 13:30 UTC` → `2026-11-08 13:30 UTC`: the origin (the
+  newest hour whose previous week the archive completes), the **168 hours** the lags and
+  windows reach back over, and six further days of padding so the seven-day origin selector
+  never runs out of input inside the file. Each hour carries `pm25` and the five QC flags
+  the builder reads (`is_missing`, `is_sentinel`, `is_stuck`, `is_out_of_range`,
+  `is_imputed`).
+* **337 weather hours**, the W1 reanalysis at or before each of those origin hours. **All
+  337 come from the local interim reanalysis layer; none needed filling from the
+  archive**, because the reanalysis now runs to 2026-11-08 23:00 UTC. `provenance.json`
+  records the fill as zero; the note keeps the endpoint and query fields it would use if a
+  future collection ever fell short again.
+* **One `origin` row**: `2026-11-08T13:30:00+00:00`, so the file alone carries the origin.
+  The origin hour is itself a gap in the record — the model needs the previous 168 hours,
+  which are complete, so it serves with `hours_since_observation` = 1. The newest observed
+  reading inside the file is `2026-11-08 12:30 UTC`, 175.58 µg/m³ (Very Poor).
 * **Five `meta` rows**: station id, station name, parameter, unit and the XKDR attribution.
 
 Rebuild it from the cleaned layer with `python -m airquality app-data`.
@@ -134,23 +139,27 @@ metric. It is a display sample, and the app says so.
 
 ---
 
-## `delhi_stations.parquet` — the Delhi station map (M2b)
+## `delhi_stations.parquet` — the Delhi station map (M2b, refreshed in M3)
 
-One row per station inside the Delhi box (lat 28.4-28.9, lon 76.8-77.6) of
-`data/raw/xkdr/stations.json`, with that station's newest PM2.5 reading in the 2025-09
-archive and the CPCB band it falls in: `station_id`, `station_name`, `latitude`,
-`longitude`, `value_ug_m3`, `observed_utc`, `band_label`, `band_colour`. The collector
-asked 55 stations, 53 returned a usable reading and the other two (`site_146`,
-`site_5045`) had no PM2.5 row in the month and are named as skipped in the sidecar. The
-band label and colour are computed from the value by `airquality.app.bands`, and the app
-recomputes them on load and refuses the file if a stored band disagrees. **The archive
-has been back-filled since the frozen layers were collected**: on 2026-11-23 the
-catalogue said each station's last reading was 2025-09-01 and site_113 had 24 rows that
-month; the same month now returns rows through 2025-09-30, so the map's readings are
-2025-09-27 to 2025-09-30 while `demo_inputs.parquet` still ends at 2025-09-01 17:30 UTC.
-The Forecast page states both dates rather than letting them argue. The map draws no
-basemap: a tile service would be a runtime request to another host, and the app makes
-none.
+One row per station inside the Delhi box (lat 28.4-28.9, lon 76.8-77.6) of the refreshed
+`data/raw/xkdr/stations.json` (647 stations, 87 in the box), with that station's newest
+PM2.5 reading in **the archive's newest month with rows** and the CPCB band it falls in:
+`station_id`, `station_name`, `latitude`, `longitude`, `value_ug_m3`, `observed_utc`,
+`band_label`, `band_colour`. The month is **discovered, not typed**: the collector probes
+back from the current month with site_113 until a month returns rows, then asks every
+station in the box for that one month. On 2026-11-29 that month was 2026-11 and 87 of 87
+stations returned a reading — none skipped — with readings from 2026-11-08 14:30 to
+2026-11-23 01:00 UTC. The band label and colour are computed from the value by
+`airquality.app.bands`, and the app recomputes them on load and refuses the file if a
+stored band disagrees.
+
+The month is the severe episode of 2026-11-08 (Delhi's post-Diwali smog): Good 1,
+Satisfactory 0, Moderate 2, Poor 0, Very Poor 8, Severe 76. site_113 reads 756.75 µg/m³
+(Severe) at 2026-11-08 16:30 UTC, while the app's forecast starts at 13:30 UTC from
+175.58 µg/m³ at 12:30 — the map is each station's newest reading in the archive's newest
+month, the forecast starts at the newest hour whose previous week is complete, and the
+Forecast page states both rather than letting them argue. The map draws no basemap: a tile
+service would be a runtime request to another host, and the app makes none.
 
 ## Verifying all of it by hand
 

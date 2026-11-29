@@ -19,19 +19,21 @@ PAGES = (
     "Reproduce",
 )
 
-#: P8 §1.2 limitation 1. The last observation, in both clocks the reader might use.
-LAST_OBSERVATION_UTC = "2025-09-01 17:30 UTC"
-LAST_OBSERVATION_IST = "2025-09-01 23:00 IST"
+#: P8 §1.2 limitation 1. The demonstration origin -- the newest hour whose previous week
+#: the archive completes -- in both clocks the reader might use.
+LAST_OBSERVATION_UTC = "2026-11-08 13:30 UTC"
+LAST_OBSERVATION_IST = "2026-11-08 19:00 IST"
 
 STALE_BANNER = (
-    f"**Demonstration on archived data.** The record's last observation is "
-    f"{LAST_OBSERVATION_UTC} ({LAST_OBSERVATION_IST}). Nothing here is a live forecast, "
-    "and the app has made no request to any API."
+    f"**Demonstration on archived data.** The archive's edge is "
+    f"{LAST_OBSERVATION_UTC} ({LAST_OBSERVATION_IST}): the newest hour at this station "
+    "whose previous 168 hours are complete, which is as far forward as a forecast can "
+    "start. Nothing here is a live forecast, and the app has made no request to any API."
 )
 
 STALE_CAPTION = (
-    f"Archived demonstration. Last observation {LAST_OBSERVATION_UTC} "
-    f"({LAST_OBSERVATION_IST}); no live data, no API call."
+    f"Archived demonstration. Demonstration origin {LAST_OBSERVATION_UTC} "
+    f"({LAST_OBSERVATION_IST}), the archive's edge; no live data, no API call."
 )
 
 #: One plain sentence per CPCB 24-hour PM2.5 band. These describe where the reading sits
@@ -47,16 +49,22 @@ BAND_DESCRIPTIONS = {
 
 
 def reliability_sentence(
-    mae: float, persistence_mae: float, bias_at_24: float
+    mae: float, persistence_mae: float, bias_at_24: float, window: str = ""
 ) -> str:
     """The Forecast page's one-line reliability statement, from the committed numbers.
 
     Called with the h = 12 MAE, the h = 12 persistence MAE and the h = 24 bias, all read
     from ``reports/final/final_evaluation.json``. A positive bias means the model
     under-forecasts, so ``abs(bias_at_24)`` is what it falls short by at the peak.
+
+    ``window`` names the window those numbers belong to. The Forecast page shows a
+    forecast from a different period, so the sentence says which period it is talking
+    about rather than letting "41.27 µg/m³ off" be read as a claim about the forecast
+    above it.
     """
+    lead = f"On the frozen window {window}, " if window else ""
     return (
-        f"At h = 12 the model was {mae:.2f} µg/m³ off on average, against persistence's "
+        f"{lead}at h = 12 the model was {mae:.2f} µg/m³ off on average, against persistence's "
         f"{persistence_mae:.2f}; at h = 24 its mean bias is {bias_at_24:+.2f} µg/m³, so it "
         f"under-forecasts the peaks by about {abs(bias_at_24):.0f} µg/m³."
     )
@@ -94,7 +102,7 @@ WHAT_IT_IS_NOT = (
 
 #: P8 §1.2 limitation 2, in plain words.
 TWO_PERIODS = (
-    "The app's forecast starts at the last observation (2025-09-01). The evaluation window "
+    "The app's forecast starts at the archive's edge (2026-11-08). The evaluation window "
     "ends 2024-08-31. **A forecast shown in this app is not a test-set forecast, and its "
     "accuracy is not a test-set metric.** The app's period is outside the window the model "
     "was evaluated on, so nothing on the Forecast page has a measured error."
@@ -213,18 +221,21 @@ DEFINITIONS = (
 #: Decisions this phase made, stated where a reader will look for them.
 DECISIONS = (
     (
-        "The demonstration origin is the last observation, not the evaluation's end.",
-        "The last observation is 2025-09-01 17:30 UTC. Forecasting from it is the only "
-        "honest demonstration of a *model* rather than of a replay, and the app says on "
-        "every page that the period is outside the evaluated window.",
+        "The demonstration origin is the archive's edge, not the evaluation's end.",
+        "The archive runs to 2026-11-08; the newest hour whose previous 168 hours are "
+        "complete is 2026-11-08 13:30 UTC, and that is the origin. Forecasting from it is "
+        "the only honest demonstration of a *model* rather than of a replay, and the app "
+        "says on every page that the period is outside the evaluated window. The record "
+        "runs on for a few hours past it, but not contiguously enough to serve.",
     ),
     (
-        "The committed reanalysis had one missing day, and the app does not hide it.",
-        "The local reanalysis layer ends 2025-08-31 23:00 UTC, one day before the "
-        "demonstration origin. That day was fetched once from the Open-Meteo archive and "
-        "committed with the demo inputs; the provenance sidecar records how many hours "
-        "came from the archive. Without it the frozen W1 model would decline at its own "
-        "demo origin for a reason that is an artefact of collection, not of the data.",
+        "The reanalysis was extended to the archive's edge, so no weather hour is filled.",
+        "The local ERA5 layer originally ended 2025-08-31 23:00 UTC, one day short of the "
+        "old demonstration origin, and the demo inputs filled that day from the Open-Meteo "
+        "archive. The reanalysis now runs to 2026-11-08 23:00 UTC, past the origin, so "
+        "every weather hour the demonstration needs is read from the local layer. The "
+        "sidecar still records how many hours came from each source, and today that fill "
+        "is zero.",
     ),
     (
         "A linear model can forecast a negative concentration, and the app shows it.",

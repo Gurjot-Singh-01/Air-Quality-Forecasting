@@ -7,16 +7,16 @@ What this is, and what it is not
 --------------------------------
 It is a **demonstration on bundled artefacts**: a 24-hour forecast for the primary
 station, issued at a stated origin, produced by a named baseline. It is **not a live
-service**. The record ends 2025-09-01, the forecast origin is the last observed hour
-in that record, and XKDR's data is published as received, without warranty -- so no
-claim is made that these values describe the air now, or tomorrow.
+service**. The archive's edge is 2026-11-08, the forecast origin is the newest hour whose
+previous week the record completes, and XKDR's data is published as received, without
+warranty -- so no claim is made that these values describe the air now, or tomorrow.
 
 The forecast is deliberately a baseline: persistence, seasonal persistence or the
 training climatology. A tuned model belongs to P5, and shipping a plausible-looking
 number here would hide how much of the final result came from the baseline rather
 than from the work.
 
-Note the dates: the demo origin is at the end of the record (2025), while the
+Note the dates: the demo origin is at the end of the record (2026), while the
 evaluated test window ends 2024-08-31. They are different periods and are never
 conflated -- this path touches no test-window statistic, and the frozen window is
 not evaluated here at all.
@@ -48,7 +48,7 @@ CONTEXT_HOURS = 72
 
 STALE_NOTE = (
     "Demonstration on bundled artefacts, not a live service. The record ends "
-    "2025-09-01 and XKDR data is published as received, without warranty."
+    "2026-11-08 and XKDR data is published as received, without warranty."
 )
 
 

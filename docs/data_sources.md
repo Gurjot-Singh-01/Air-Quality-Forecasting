@@ -156,8 +156,8 @@ entry. Not part of the current scope.
 
 ## 8. Committed derived data under `data/app/` (P8)
 
-Three data files are committed so the Streamlit app can run with no network and no key,
-plus the sidecar that records them. All three are **CC BY 4.0** and derive only from XKDR
+Four data files are committed so the Streamlit app can run with no network and no key,
+plus the sidecar that records them. All four are **CC BY 4.0** and derive only from XKDR
 and Open-Meteo; none contains a row from the Vonter archive, whose ODbL share-alike would
 infect the repository. `data/app/provenance.json` is the machine-readable version of this
 section, and it is the authority if the two ever disagree.
@@ -165,16 +165,17 @@ section, and it is the authority if the two ever disagree.
 | File | Derives from | What it is |
 |---|---|---|
 | `final_model.json` | XKDR air + Open-Meteo reanalysis | the frozen model, fitted by `python -m airquality final` (P7) |
-| `demo_inputs.parquet` | XKDR air + Open-Meteo reanalysis | 337 hourly air rows (with QC flags) and the 337 W1 reanalysis hours they map onto, ending at the record's last observation, plus the origin |
+| `demo_inputs.parquet` | XKDR air + Open-Meteo reanalysis | 337 hourly air rows (with QC flags) and the 337 W1 reanalysis hours they map onto, ending at the archive's newest complete hour, plus the origin |
 | `evaluation_slice.parquet` | XKDR air + Open-Meteo reanalysis | the frozen window at h = 12 and h = 24, predicted by the committed artefact |
+| `delhi_stations.parquet` | XKDR air | one archived PM2.5 reading per station inside the Delhi box, in the archive's newest month with rows, with its CPCB band label and colour |
 
-**The one archive request.** The local reanalysis collection ends 2025-08-31 23:00 UTC,
-one day before the demonstration origin. `demo_inputs.parquet` therefore carries **19
-weather hours (2025-09-01 00:00 → 18:00 UTC) fetched once from the Open-Meteo archive**
-(`archive-api.open-meteo.com/v1/archive`, no key, no model parameter — the reanalysis
-endpoint). The retrieval date, endpoint and query are recorded in `provenance.json`. Those
-hours are the only committed value not read from the local interim layer, and they are the
-only reason the frozen W1 model can serve its own demo origin.
+**No archive request is needed.** The local reanalysis collection originally ended
+2025-08-31 23:00 UTC, one day before the then demonstration origin, so the demo inputs once
+carried 19 weather hours fetched from the Open-Meteo archive. The reanalysis now runs to
+2026-11-08 23:00 UTC, past the demonstration origin, so **every weather hour the app needs
+is read from the local interim layer** and `provenance.json` records a fill of zero. The
+recorded shape of that note is unchanged: if a future collection ever falls short again,
+the sidecar names the endpoint, query and retrieval date of the fill.
 
 **Timezones and units.** Air hours are UTC (`:30`), weather hours UTC (`:00`); the alignment
 is `airquality.clean.map_air_to_weather_hour`, documented in `features.py`. Values are

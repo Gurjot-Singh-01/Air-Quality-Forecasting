@@ -43,5 +43,5 @@ def test_the_run_writes_the_figure_and_says_what_it_is(synthetic_layer):
     assert len(result) == 24
     note = forecast.STALE_NOTE
     assert "not a live service" in note
-    assert "2025-09-01" in note
+    assert "2026-11-08" in note
     assert "without warranty" in note
