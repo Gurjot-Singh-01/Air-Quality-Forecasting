@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import airquality.app.map as station_map
 from airquality.app import (
     architecture,
     artefacts,
@@ -327,6 +328,7 @@ def test_provenance_covers_every_committed_file_and_the_budget(config):
         f"data/app/{data.ARTIFACT_NAME}",
         f"data/app/{data.DEMO_INPUTS_NAME}",
         f"data/app/{data.EVALUATION_SLICE_NAME}",
+        f"data/app/{station_map.NAME}",
     }
     for record in provenance["files"]:
         assert record["licence"] == "CC BY 4.0"
@@ -390,6 +392,9 @@ def test_the_app_reads_only_committed_files(config):
         "data/app/provenance.json",
         "reports/final/final_evaluation.json",
     }
+    # The station map is loaded beside its own loader in ``app/map.py`` rather than
+    # through this list; the map tests below prove it is committed and in the sidecar.
+    assert station_map.artefact_path(config).is_file()
 
 
 def test_the_build_step_refuses_to_ship_a_slice_that_disagrees(config):
@@ -532,3 +537,119 @@ def test_a_missing_column_is_a_wiring_error_not_a_decline(config):
     broken["entries"][0]["columns"] = broken["entries"][0]["columns"] + ["not_a_column"]
     with pytest.raises(forecast.ForecastError, match="did not produce"):
         forecast.design(config, inputs, payload=broken)
+
+
+# --------------------------------------------------------------------------
+# the Forecast page: the Delhi station map (M2b)
+# --------------------------------------------------------------------------
+def _layer_values(spec, layer):
+    """A layer's rows, whether Altair inlined them or hoisted them into ``datasets``."""
+    data = layer["data"]
+    return data["values"] if "values" in data else spec["datasets"][data["name"]]
+
+
+def _keys(node):
+    """Every key in a chart spec, so a test can prove no URL is hiding in it."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield key
+            yield from _keys(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _keys(item)
+
+
+def test_the_station_map_artefact_is_committed_and_banded_from_its_values(config):
+    frame = station_map.load(config)
+    assert list(frame.columns[: len(station_map.COLUMNS)]) == list(station_map.COLUMNS)
+    assert frame["station_id"].is_unique
+    assert frame["station_id"].notna().all()
+
+    provenance = data.load_provenance(config)
+    record = next(
+        item for item in provenance["files"] if item["path"] == f"data/app/{station_map.NAME}"
+    )
+    assert int(record["rows"]) == len(frame)
+    assert record["sha256"] == data.file_sha256(config.paths.root / record["path"])
+    assert record["licence"] == "CC BY 4.0" and record["sources"]
+    assert record["retrieved"] and record["selection_rule"]
+    assert record["bytes"] == station_map.artefact_path(config).stat().st_size
+
+    # One row per station inside the brief's box, in the month asked for.
+    assert frame["latitude"].between(28.4, 28.9).all()
+    assert frame["longitude"].between(76.8, 77.6).all()
+    assert frame["observed_utc"].between(
+        pd.Timestamp("2025-09-01", tz="UTC"), pd.Timestamp("2025-10-01", tz="UTC")
+    ).all()
+
+    # The stored band is the band its own value falls in -- the join is checked, not trusted.
+    for row in frame.itertuples():
+        label, colour, lower, upper = bands.band(float(row.value_ug_m3))
+        assert (row.band_label, row.band_colour) == (label, colour)
+        assert lower <= float(row.value_ug_m3) <= upper
+
+    # The model's own station is on the map.
+    shadipur = frame.loc[frame["station_id"] == station_map.HIGHLIGHT_STATION]
+    assert len(shadipur) == 1
+    assert shadipur["station_name"].iloc[0].startswith("Shadipur")
+
+
+def test_the_station_map_join_refuses_a_mislabelled_row(tmp_path, config):
+    frame = pd.read_parquet(station_map.artefact_path(config))
+    assert frame["band_label"].iloc[0] != "Severe"
+    frame.loc[frame.index[0], "band_label"] = "Severe"
+    path = tmp_path / station_map.NAME
+    frame.to_parquet(path, index=False)
+    with pytest.raises(station_map.MapDataError, match="is stored as Severe"):
+        station_map.load(config, path=path)
+
+
+def test_the_station_map_counts_every_station_and_keeps_the_empty_bands(config):
+    frame = station_map.load(config)
+    counts = station_map.band_counts(frame)
+    assert list(counts["band"]) == [item.label for item in bands.band_strip()]
+    assert list(counts["colour"]) == [item.colour for item in bands.band_strip()]
+    assert int(counts["stations"].sum()) == len(frame)
+    assert (counts["stations"] >= 0).all()
+
+    summary = station_map.summary(frame)
+    assert summary["stations"] == len(frame)
+    assert summary["as_of"] == frame["observed_utc"].max()
+    assert summary["oldest"] == frame["observed_utc"].min()
+    assert sum(summary["bands"].values()) == len(frame)
+    assert summary["non_empty_bands"] == int((counts["stations"] > 0).sum())
+
+
+def test_the_station_map_chart_is_offline_and_marks_the_model_station(config):
+    frame = station_map.load(config)
+    spec = station_map.chart(frame).to_dict()
+
+    assert spec["projection"]["type"] == "mercator"
+    # No basemap and no runtime request: no URL and no tile layer anywhere in the spec.
+    # (``$schema`` is a vega-lite identifier, not a request; everything else must be local.)
+    keys = set(_keys(spec))
+    assert "url" not in keys
+    assert not [key for key in keys if "tile" in key.lower()]
+    body = {key: value for key, value in spec.items() if key != "$schema"}
+    assert "https://" not in json.dumps(body)
+
+    layers = spec["layer"]
+    assert len(layers) == 3
+    scatter = layers[0]
+    tooltips = [item["field"] for item in scatter["encoding"]["tooltip"]]
+    assert "value_ug_m3" in tooltips and "band_label" in tooltips
+
+    colour = scatter["encoding"]["color"]
+    assert colour["scale"]["domain"] == [item.label for item in bands.band_strip()]
+    assert colour["scale"]["range"] == [item.colour for item in bands.band_strip()]
+
+    # The ring and the label name the one station the model forecasts for.
+    ring, label = layers[1], layers[2]
+    assert ring["mark"]["type"] == "point"
+    assert {row["station_id"] for row in _layer_values(spec, ring)} == {
+        station_map.HIGHLIGHT_STATION
+    }
+    assert label["mark"]["type"] == "text"
+    caption = _layer_values(spec, label)[0]["label"]
+    assert "the station the forecast is for" in caption
+    assert station_map.HIGHLIGHT_STATION in caption

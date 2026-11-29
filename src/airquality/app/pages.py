@@ -25,6 +25,7 @@ import pandas as pd
 import streamlit as st
 
 from airquality.app import architecture, bands, content, data, forecast, tables
+from airquality.app import map as station_map
 from airquality.config import Config, load_config
 
 
@@ -261,6 +262,67 @@ def clip_caption(frame: pd.DataFrame, widths: dict[str, float]) -> str:
     )
 
 
+@st.cache_data(show_spinner=False)
+def _stations() -> pd.DataFrame:
+    """The committed station map, joined to the CPCB bands. Read once."""
+    return station_map.load()
+
+
+def station_map_section(config: Config, observed: forecast.Observation) -> None:
+    """The Delhi station map: what the archive holds around the city, and when.
+
+    Every count and date is read from ``data/app/delhi_stations.parquet``: the number of
+    stations, the reading timestamps and the band split. Nothing is typed, and the
+    vintage sentence exists because the archive has been back-filled since the forecast's
+    inputs were frozen -- the map's newest reading is later than the forecast's origin,
+    and the page says so rather than leaving two dates to argue with each other.
+    """
+    frame = _stations()
+    counts = station_map.band_counts(frame)
+    newest = station_map.as_of(frame)
+    oldest = pd.Timestamp(frame["observed_utc"].min())
+    origin = data.DEMO_ORIGIN_UTC
+
+    st.markdown(
+        f"## The stations behind the city\n"
+        f"Each station's newest PM2.5 reading in the 2025-09 archive, **as of "
+        f"{newest:%Y-%m-%d}** — {len(frame)} stations inside the Delhi box, coloured by "
+        "their CPCB band."
+    )
+    st.altair_chart(station_map.chart(frame))
+    st.caption(
+        "**Archived readings, not current conditions.** These are the last PM2.5 readings "
+        f"the archive holds for each station ({oldest:%Y-%m-%d} to {newest:%Y-%m-%d}). A "
+        f"forecast is shown only for `{station_map.HIGHLIGHT_STATION}` — the ringed station "
+        "— and nothing here is a city average. No basemap, no tile service, no network "
+        "request: the map is drawn from the committed file."
+    )
+    st.caption(
+        "Band counts: "
+        + ", ".join(
+            f"{row['band']} {int(row['stations'])}" for _, row in counts.iterrows()
+        )
+        + f". The archive has been back-filled since this page's forecast inputs were "
+        f"frozen, so the map reaches {newest:%Y-%m-%d} while the forecast starts "
+        f"{origin:%Y-%m-%d %H:%M} UTC."
+    )
+
+    # Two numbers for the ringed station sit on this page; say how they differ rather than
+    # leaving a reader to find the contradiction. Both are read from their own file.
+    ringed = frame.loc[frame["station_id"] == station_map.HIGHLIGHT_STATION]
+    if not ringed.empty:
+        row = ringed.iloc[0]
+        if pd.Timestamp(row["observed_utc"]) != observed.timestamp_utc:
+            st.caption(
+                f"The ringed station reads {float(row['value_ug_m3']):.1f} µg/m³ here "
+                f"({pd.Timestamp(row['observed_utc']):%Y-%m-%d %H:%M} UTC), later than the "
+                f"{observed.value_ug_m3:.1f} µg/m³ at "
+                f"{observed.timestamp_utc:%Y-%m-%d %H:%M} UTC the forecast above starts "
+                "from: the map is the archive's newest reading, the forecast is the frozen "
+                "record's last observation."
+            )
+
+
 def reliability_line(evaluation: dict[str, Any]) -> str:
     """The one-line reliability statement, from the published per-horizon numbers."""
     twelve = tables.headline(evaluation, 12)
@@ -447,6 +509,9 @@ def forecast_page() -> None:
             "Every horizon, the interval coverage and the seasonal breakdown are on the "
             "[Evaluation page](/evaluation)."
         )
+
+    # 5. The station map, below the four required blocks so it cannot crowd the first read.
+    station_map_section(config, observed)
 
     with st.expander("Issue time and the decline rule"):
         st.caption(

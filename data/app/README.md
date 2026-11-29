@@ -4,9 +4,9 @@ Everything here is small, derived, committed and **CC BY 4.0**. The app reads th
 and `reports/final/final_evaluation.json`; it reads no `data/raw`, `data/interim` or
 `data/processed` file, calls no API and needs no key.
 
-**The three data files total 445,179 bytes** of a 5,242,880-byte (5 MB) budget; the whole
-directory, this README included, is under 460 KB. That closes the 5 MB open condition from
-the first gate. `provenance.json` records the directory total as measured when it was
+**The four data files total 452,770 bytes** of a 5,242,880-byte (5 MB) budget; the whole
+directory, this README included, is 468,862 bytes (458 KB). That closes the 5 MB open
+condition from the first gate. `provenance.json` records the directory total as measured when it was
 written, and the app's Reproduce page measures it again at runtime.
 
 | File | Bytes | Rows | SHA-256 |
@@ -14,7 +14,8 @@ written, and the app's Reproduce page measures it again at runtime.
 | `final_model.json` | 91,292 | 24 entries | `2603b784aabd8ce54da92b87a8dbc4d9acd368ed233b82aaca4acd6d3e23d564` |
 | `demo_inputs.parquet` | 15,444 | 4,050 | `9c11ce97831fc171410665a22146f2fc240d6409fb766c47cbdcb9b2c4e557c6` |
 | `evaluation_slice.parquet` | 338,443 | 13,203 | `df1801ec6ac866eebe0a737edfd519f26fe7a72e42f0f2ea0d098a5d942c28e4` |
-| `provenance.json` | — | 3 entries | (the sidecar; it carries the hashes above) |
+| `delhi_stations.parquet` | 7,591 | 53 | `5c65a6d5dbc4a5284d7905027104c581c5f09bc0a16c2c91d54a0202be488660` |
+| `provenance.json` | — | 4 entries | (the sidecar; it carries the hashes above) |
 
 `provenance.json` is the licence record: one entry per committed **data** file, with its
 sources, licence, retrieval date, selection rule, row count and SHA-256. §5's rule is that
@@ -23,11 +24,14 @@ no committed data file may exist without one.
 Everything is rebuilt by:
 
 ```bash
-python -m airquality app-data
+python -m airquality app-data              # the model slice, the demo inputs, the sidecar
+python scripts/collect_station_map.py      # the station map: one XKDR request per station
 ```
 
-That command needs the interim layer, and it makes **one** Open-Meteo archive request (see
-`demo_inputs.parquet` below). It fits nothing: the evaluation slice is predicted with the
+`app-data` needs the interim layer, and it makes **one** Open-Meteo archive request (see
+`demo_inputs.parquet` below). The collector needs the XKDR key in `.env` and makes 55
+requests of one station and one month each; it rewrites its own provenance entry. Neither
+fits anything: the evaluation slice is predicted with the
 committed artefact.
 
 ---
@@ -129,6 +133,24 @@ It is produced by applying the **committed artefact** to the frozen window throu
 metric. It is a display sample, and the app says so.
 
 ---
+
+## `delhi_stations.parquet` — the Delhi station map (M2b)
+
+One row per station inside the Delhi box (lat 28.4-28.9, lon 76.8-77.6) of
+`data/raw/xkdr/stations.json`, with that station's newest PM2.5 reading in the 2025-09
+archive and the CPCB band it falls in: `station_id`, `station_name`, `latitude`,
+`longitude`, `value_ug_m3`, `observed_utc`, `band_label`, `band_colour`. The collector
+asked 55 stations, 53 returned a usable reading and the other two (`site_146`,
+`site_5045`) had no PM2.5 row in the month and are named as skipped in the sidecar. The
+band label and colour are computed from the value by `airquality.app.bands`, and the app
+recomputes them on load and refuses the file if a stored band disagrees. **The archive
+has been back-filled since the frozen layers were collected**: on 2026-11-23 the
+catalogue said each station's last reading was 2025-09-01 and site_113 had 24 rows that
+month; the same month now returns rows through 2025-09-30, so the map's readings are
+2025-09-27 to 2025-09-30 while `demo_inputs.parquet` still ends at 2025-09-01 17:30 UTC.
+The Forecast page states both dates rather than letting them argue. The map draws no
+basemap: a tile service would be a runtime request to another host, and the app makes
+none.
 
 ## Verifying all of it by hand
 
