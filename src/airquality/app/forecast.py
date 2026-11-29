@@ -38,6 +38,67 @@ class ForecastError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class Observation:
+    """The newest observed PM2.5 hour in the committed input, and its value.
+
+    The age is a property of the record and the clock, not a number to type: every
+    caller that shows it passes the same ``now`` or lets the class read the clock.
+    """
+
+    timestamp_utc: pd.Timestamp
+    value_ug_m3: float
+
+    def age(self, *, now: pd.Timestamp | None = None) -> pd.Timedelta:
+        moment = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+        return moment - self.timestamp_utc
+
+    def age_days(self, *, now: pd.Timestamp | None = None) -> float:
+        return self.age(now=now) / pd.Timedelta(days=1)
+
+    def age_months(self, *, now: pd.Timestamp | None = None) -> float:
+        """Whole months from days, on a 30.44-day average month."""
+        return self.age_days(now=now) / 30.44
+
+
+def observed_last(inputs: data.DemoInputs) -> Observation:
+    """The last observed, finite reading in the committed input."""
+    air = inputs.air
+    observed = air.loc[(~air["is_missing"]) & np.isfinite(air["value"])]
+    if observed.empty:
+        raise ForecastError("the demo input carries no observed reading")
+    row = observed.iloc[-1]
+    return Observation(
+        timestamp_utc=pd.Timestamp(row["timestamp_utc"]), value_ug_m3=float(row["value"])
+    )
+
+
+def half_widths(
+    evaluation: dict[str, Any], level: float = 0.9
+) -> dict[str, float]:
+    """The published block-conformal half-width, in µg/m³, per horizon group.
+
+    Read from ``interval_coverage`` where ``method == "block conformal"`` at ``level``;
+    the published ``width`` is the full interval, so half of it is the band the chart
+    draws around the line. Group names are the evaluation's, e.g. ``short (1-12 h)``.
+    """
+    widths: dict[str, float] = {}
+    for row in evaluation.get("interval_coverage", []):
+        if row.get("method") != "block conformal":
+            continue
+        if abs(float(row.get("level", -1.0)) - float(level)) > 1e-9:
+            continue
+        key = str(row["group"]).split(" ")[0]
+        widths[key] = float(row["width"]) / 2.0
+    missing = {"short", "long"} - set(widths)
+    if missing:
+        raise ForecastError(
+            "the published evaluation has no block-conformal width at "
+            f"level {level} for {sorted(missing)}"
+        )
+    return widths
+
+
+@dataclass(frozen=True)
 class Design:
     """The built feature table for the demo input, and the origin's row."""
 

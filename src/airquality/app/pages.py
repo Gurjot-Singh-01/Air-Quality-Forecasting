@@ -17,13 +17,14 @@ The four limitations P8 §1.2 requires are placed deliberately, not gathered on 
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
-from airquality.app import architecture, content, data, forecast, tables
+from airquality.app import architecture, bands, content, data, forecast, tables
 from airquality.config import Config, load_config
 
 
@@ -177,43 +178,140 @@ def _origin_label(value: pd.Timestamp, config: Config) -> str:
     )
 
 
+def _ink(colour: str) -> str:
+    """Black or white text on a band colour, by its perceived luminance."""
+    red, green, blue = (int(colour[index : index + 2], 16) for index in (1, 3, 5))
+    luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255.0
+    return "#111111" if luminance > 0.55 else "#ffffff"
+
+
+def forecast_frame(
+    result: forecast.Forecast, widths: dict[str, float], config: Config
+) -> pd.DataFrame:
+    """The 24 forecast rows with their display value, half-width and interval.
+
+    ``display`` is the prediction clipped at zero, so the chart cannot draw a
+    concentration no model could produce. The raw value stays in ``prediction_ug_m3``
+    so the caption can name what was clipped and by how much.
+    """
+    frame = result.table()
+    frame["target_ist"] = _local(frame["target_utc"], config)
+    frame["display"] = frame["prediction_ug_m3"].clip(lower=0.0)
+    frame["half_width"] = [
+        widths["short"] if int(horizon) <= 12 else widths["long"]
+        for horizon in frame["horizon"]
+    ]
+    frame["lower"] = (frame["display"] - frame["half_width"]).clip(lower=0.0)
+    frame["upper"] = frame["display"] + frame["half_width"]
+    return frame
+
+
+def lowest_hours(frame: pd.DataFrame, count: int = 3) -> pd.DataFrame:
+    """The ``count`` hours with the lowest displayed prediction, in time order.
+
+    Hours whose **raw** prediction is negative are left out. A negative
+    concentration is impossible, so a clipped zero there is a model failure, not
+    clean air, and must never be offered as the lowest exposure: the chart still
+    shows those hours, clipped to zero, with the caption naming them.
+    """
+    if frame.empty:
+        return frame
+    possible = frame.loc[frame["prediction_ug_m3"] >= 0.0]
+    if possible.empty:
+        return possible
+    return possible.nsmallest(count, "display").sort_values("horizon").reset_index(drop=True)
+
+
+def impossible_note(frame: pd.DataFrame) -> str:
+    """One sentence naming the hours the lowest-exposure card leaves out."""
+    negative = frame.loc[frame["prediction_ug_m3"] < 0.0]
+    if negative.empty:
+        return ""
+    horizons = _joined([f"h = {int(h)}" for h in negative["horizon"]])
+    values = ", ".join(f"{value:.2f}" for value in negative["prediction_ug_m3"])
+    verb = "is" if len(negative) == 1 else "are"
+    return (
+        f"{horizons} {verb} left out of this card: the model's raw output there was "
+        f"negative ({values} µg/m³), which no concentration can be, so it is a model "
+        "failure rather than clean air."
+    )
+
+
+def _joined(items: list[str]) -> str:
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def clip_caption(frame: pd.DataFrame, widths: dict[str, float]) -> str:
+    """The caption under the chart: what was clipped, and what the shaded band is."""
+    band_text = (
+        f"The shaded band is the published 90 % block-conformal half-width for the horizon "
+        f"group: ±{widths['short']:.2f} µg/m³ at h = 1-12 and ±{widths['long']:.2f} µg/m³ "
+        f"at h = 13-24."
+    )
+    negative = frame.loc[frame["prediction_ug_m3"] < 0.0]
+    if negative.empty:
+        return f"The model produced no negative value on this forecast. {band_text}"
+    horizons = _joined([f"h = {int(h)}" for h in negative["horizon"]])
+    values = ", ".join(f"{value:.2f}" for value in negative["prediction_ug_m3"])
+    return (
+        f"The raw model output was negative at {horizons} ({values} µg/m³) and was clipped "
+        f"to zero for display. {band_text}"
+    )
+
+
+def reliability_line(evaluation: dict[str, Any]) -> str:
+    """The one-line reliability statement, from the published per-horizon numbers."""
+    twelve = tables.headline(evaluation, 12)
+    twentyfour = tables.headline(evaluation, 24)
+    return content.reliability_sentence(
+        twelve["mae"], twelve["persistence_mae"], twentyfour["bias"]
+    )
+
+
 def forecast_page() -> None:
     st.title("Forecast")
     _banner()
     config = _config()
     payload = _model()
     inputs, design, clock = _demo()
+    evaluation = _evaluation()
     options = list(inputs.origins())
-    default = st.session_state.get("origin_select", inputs.origin)
-    if default not in options:
-        default = inputs.origin
-
-    origin = st.selectbox(
-        "Issue time (origin)",
-        options,
-        index=options.index(default),
-        format_func=lambda value: _origin_label(value, config),
-        key="origin_select",
-        help=(
-            "Walk backwards through the last seven days. The model declines any origin whose "
-            "previous 168 hours are not fully observed; it never imputes a lag."
-        ),
-    )
+    origin = st.session_state.get("origin_select", inputs.origin)
+    if origin not in options:
+        origin = inputs.origin
     result = forecast.forecast(
         config, inputs, origin, payload=payload, design_table=design
     )
 
-    info = st.columns(4)
-    info[0].metric("Origin (UTC)", f"{result.origin:%Y-%m-%d %H:%M}")
-    info[1].metric(
-        "Origin (IST)", f"{result.origin.tz_convert(config.local_timezone):%Y-%m-%d %H:%M}"
-    )
-    info[2].metric("Observed at the origin", f"{result.origin_value:.1f} µg/m³")
-    info[3].metric("Last observation", f"{result.last_observation:%Y-%m-%d %H:%M} UTC")
-
-    st.caption(
-        "The model's freshest input is `lag_1`, the value one hour before the origin — not the "
-        "origin hour itself. That is the model's own convention, kept rather than corrected."
+    # 1. The hero card: the last observed reading, its CPCB band, its age from the record.
+    observed = forecast.observed_last(inputs)
+    label, colour, _lower, _upper = bands.band(observed.value_ug_m3)
+    local_stamp = observed.timestamp_utc.tz_convert(config.local_timezone)
+    days = observed.age_days()
+    months = observed.age_months()
+    st.markdown(
+        f"""
+<div style="border:1px solid rgba(128,128,128,.35);border-radius:16px;padding:22px 26px;
+            background:rgba(128,128,128,.06)">
+  <div style="font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;opacity:.7">
+    Last observed · archived</div>
+  <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:4px">
+    <span style="font-size:3.6rem;font-weight:700;line-height:1;color:{colour}">
+      {observed.value_ug_m3:.1f}</span>
+    <span style="font-size:1.05rem">µg/m³</span>
+    <span style="background:{colour};color:{_ink(colour)};padding:3px 12px;border-radius:999px;
+                 font-weight:600;font-size:.95rem">{label}</span>
+  </div>
+  <div style="margin-top:10px;font-size:1rem">{content.BAND_DESCRIPTIONS[label]}</div>
+  <div style="margin-top:6px;font-size:.88rem;opacity:.75">
+    Observed {observed.timestamp_utc:%Y-%m-%d %H:%M} UTC ({local_stamp:%Y-%m-%d %H:%M} IST),
+    about {days:,.0f} days ({months:.0f} months) old. This is an archived observation, not current
+    conditions.
+  </div>
+</div>""",
+        unsafe_allow_html=True,
     )
 
     if not result.ok:
@@ -224,10 +322,6 @@ def forecast_page() -> None:
             "Nothing is imputed and no window is shortened.\n\n"
             f"Reason: {result.reason}"
         )
-        st.write(
-            "Missing columns, in the artefact's order: "
-            + ", ".join(f"`{name}`" for name in result.missing)
-        )
         freshest = forecast.freshest_complete_origin(
             config, inputs, payload=payload, design_table=design, at_or_before=origin
         )
@@ -236,92 +330,177 @@ def forecast_page() -> None:
                 f"The most recent origin the model can serve at or before this one is "
                 f"**{freshest:%Y-%m-%d %H:%M} UTC**."
             )
-            st.button(
-                "Use that origin",
-                on_click=_set_origin,
-                args=(freshest,),
-            )
+            st.button("Use that origin", on_click=_set_origin, args=(freshest,))
     else:
-        frame = result.table()
-        frame["target_ist"] = _local(frame["target_utc"], config).to_numpy()
-        chart = (
+        widths = forecast.half_widths(evaluation)
+        frame = forecast_frame(result, widths, config)
+        top = float(max(frame["upper"].max(), 30.0))
+        top = float(math.ceil(top / 10.0) * 10.0)
+        scale = alt.Scale(domain=[0.0, top], clamp=True)
+        origin_ist = result.origin.tz_convert(config.local_timezone)
+
+        # 2. The forecast chart: CPCB bands behind, 90 % half-width, the line clipped at 0.
+        st.markdown("## The next 24 hours")
+        strip = pd.DataFrame(
+            [
+                {
+                    "lower": item.lower,
+                    "upper": min(item.upper, top),
+                    "colour": item.colour,
+                    "band": item.label,
+                }
+                for item in bands.band_strip()
+                if item.lower < top
+            ]
+        )
+        background = (
+            alt.Chart(strip)
+            .mark_rect(opacity=0.18)
+            .encode(
+                y=alt.Y("lower:Q", scale=scale),
+                y2="upper:Q",
+                color=alt.Color("colour:N", scale=None, legend=None),
+                tooltip=[alt.Tooltip("band:N", title="CPCB band")],
+            )
+        )
+        interval = (
+            alt.Chart(frame)
+            .mark_area(opacity=0.22, color="#2f6fa8")
+            .encode(
+                x=alt.X("target_ist:T", title="target hour (IST)"),
+                y=alt.Y("lower:Q", scale=scale),
+                y2="upper:Q",
+            )
+        )
+        line = (
             alt.Chart(frame)
             .mark_line(point=True, color="#2f6fa8")
             .encode(
                 x=alt.X("target_ist:T", title="target hour (IST)"),
-                y=alt.Y("prediction_ug_m3:Q", title="PM2.5 (µg/m³)", scale=alt.Scale(zero=False)),
+                y=alt.Y("display:Q", title="PM2.5 (µg/m³)", scale=scale),
                 tooltip=[
                     alt.Tooltip("target_ist:T", title="target (IST)"),
-                    alt.Tooltip("prediction_ug_m3:Q", title="µg/m³", format=".2f"),
+                    alt.Tooltip("horizon:Q", title="h"),
+                    alt.Tooltip("display:Q", title="µg/m³", format=".2f"),
+                    alt.Tooltip("half_width:Q", title="± µg/m³", format=".2f"),
                 ],
             )
-            .properties(
-                height=320,
-                title=f"24-hour demonstration forecast from {origin:%Y-%m-%d %H:%M} UTC",
-            )
+        )
+        marker = (
+            alt.Chart(pd.DataFrame({"origin_ist": [origin_ist]}))
+            .mark_rule(strokeDash=[4, 4], color="#555555")
+            .encode(x=alt.X("origin_ist:T"))
+        )
+        chart = (background + interval + line + marker).properties(
+            height=380,
+            title=f"24-hour demonstration forecast from {result.origin:%Y-%m-%d %H:%M} UTC",
         )
         st.altair_chart(chart)
-        st.caption(content.STALE_BANNER.replace("**", ""))
-
-        display = _round(frame.loc[:, ["horizon", "target_ist", "prediction_ug_m3"]])
-        _show(display, "The same forecast as a table")
-        # A linear ridge is unconstrained, so it can cross zero. Saying so is the honest
-        # option: clipping at zero would display a number the model did not produce, and
-        # the app's whole contract is that it never does that.
-        negative = [
-            int(horizon)
-            for horizon, value in zip(
-                frame["horizon"], frame["prediction_ug_m3"], strict=True
-            )
-            if value < 0
-        ]
-        if negative:
-            st.caption(
-                "The model is an unconstrained linear fit, and at "
-                + ", ".join(f"h = {horizon}" for horizon in negative)
-                + " it produces a negative value. A negative concentration is physically "
-                "impossible; it is shown as the model produced it, because clipping it at "
-                "zero would be displaying a number the model did not produce."
-            )
+        st.caption(clip_caption(frame, widths))
         st.caption(
-            "Reproducible from the committed artefact and the committed inputs alone: each "
-            "horizon is standardise-multiply-add over its own entry's coefficients. No "
-            "scikit-learn runs here, and nothing is fitted."
+            "The dashed line on the left is the origin; nothing to its left is a prediction. "
+            "Archived demonstration — not a live forecast."
+        )
+        chips = " ".join(
+            f"<span style='display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;"
+            f"border-radius:6px;background:{item.colour};color:{_ink(item.colour)};"
+            f"font-size:.78rem;font-weight:600'>{item.label}"
+            + (f" {item.lower:.0f}-{item.upper:.0f}" if math.isfinite(item.upper) else " 250+")
+            + "</span>"
+            for item in bands.band_strip()
+        )
+        st.markdown(
+            f"<div style='margin-top:-6px'>{chips}</div>",
+            unsafe_allow_html=True,
         )
 
-    st.markdown("## The decline rule, on this record")
-    served = int((clock["status"] == "served").sum())
-    declined = int((clock["status"] == "declined").sum())
-    st.write(
-        f"Over the last {data.SELECTOR_DAYS} days, **{served} of {served + declined}** origins "
-        f"are served and **{declined}** are declined — every one of them because `lag_168` falls "
-        "in a gap in the record. The boundary moves with the gaps, which is why this table is "
-        "computed rather than asserted."
-    )
-    example = forecast.decline_example(config, inputs, payload=payload, design_table=design)
-    if example is not None:
-        hours = int((inputs.origin - example.origin) / pd.Timedelta(hours=1))
-        st.info(
-            f"The nearest declined origin is **{example.origin:%Y-%m-%d %H:%M} UTC**, {hours} "
-            f"hours before the demo origin, where `{example.missing[0]}` is missing. Select it "
-            "above to see the refusal."
+        # 3. The lowest-exposure card: what the model expects, and how weak the signal is.
+        low = lowest_hours(frame, 3)
+        if not low.empty:
+            first = low.iloc[0]
+            last = low.iloc[-1]
+            window = (
+                f"{first['target_ist']:%H:%M}-"
+                f"{last['target_ist'] + pd.Timedelta(hours=1):%H:%M} IST"
+            )
+            values = ", ".join(f"{value:.2f}" for value in low["display"])
+            horizons = _joined([f"h = {int(h)}" for h in low["horizon"]])
+            half = float(low["half_width"].max())
+            with st.container(border=True):
+                st.markdown(
+                    f"**Lowest predicted concentration.** The model expects the lowest "
+                    f"concentration at {horizons} ({window}): {values} µg/m³. Its 90 % interval "
+                    f"on the frozen window is ±{half:.0f} µg/m³ at this horizon, so this is a "
+                    "weak signal."
+                )
+                st.caption(
+                    "What the model expects, not advice. The interval is a property of the "
+                    "frozen evaluation window, not of this forecast."
+                )
+                note = impossible_note(frame)
+                if note:
+                    st.caption(note)
+
+        # 4. The reliability sentence, from the published numbers, then the Evaluation link.
+        st.markdown(f"**How far to trust it.** {reliability_line(evaluation)}")
+        st.markdown(
+            "Every horizon, the interval coverage and the seasonal breakdown are on the "
+            "[Evaluation page](/evaluation)."
         )
-    recent = clock.tail(24).copy()
-    recent["origin_utc"] = (
-        _local(recent["origin_utc"], config).dt.strftime("%Y-%m-%d %H:%M") + " IST"
-    )
-    _show(
-        _round(
-            recent.loc[
-                :, ["origin_utc", "status", "first_missing", "missing_columns", "age_hours"]
-            ]
-        ),
-        "The last 24 selectable origins and what the model did with each",
-    )
-    st.caption(
-        "Every forecast on this page is outside the evaluation window and has no measured "
-        "error."
-    )
+
+    with st.expander("Issue time and the decline rule"):
+        st.caption(
+            "Walk backwards through the last seven days. The model declines any origin whose "
+            "previous 168 hours are not fully observed; it never imputes a lag. The model's "
+            "freshest input is `lag_1`, the value one hour before the origin — its own "
+            "convention, kept rather than corrected."
+        )
+        st.selectbox(
+            "Issue time (origin)",
+            options,
+            index=options.index(origin),
+            format_func=lambda value: _origin_label(value, config),
+            key="origin_select",
+        )
+        served = int((clock["status"] == "served").sum())
+        declined = int((clock["status"] == "declined").sum())
+        st.write(
+            f"Over the last {data.SELECTOR_DAYS} days, **{served} of {served + declined}** "
+            f"origins are served and **{declined}** are declined — every one of them because "
+            "`lag_168` falls in a gap in the record. The boundary moves with the gaps, which "
+            "is why this table is computed rather than asserted."
+        )
+        if not result.ok:
+            st.write(
+                "Missing columns, in the artefact's order: "
+                + ", ".join(f"`{name}`" for name in result.missing)
+            )
+        example = forecast.decline_example(
+            config, inputs, payload=payload, design_table=design
+        )
+        if example is not None:
+            hours = int((inputs.origin - example.origin) / pd.Timedelta(hours=1))
+            st.info(
+                f"The nearest declined origin is **{example.origin:%Y-%m-%d %H:%M} UTC**, "
+                f"{hours} hours before the demo origin, where `{example.missing[0]}` is "
+                "missing. Select it above to see the refusal."
+            )
+        recent = clock.tail(24).copy()
+        recent["origin_utc"] = (
+            _local(recent["origin_utc"], config).dt.strftime("%Y-%m-%d %H:%M") + " IST"
+        )
+        _show(
+            _round(
+                recent.loc[
+                    :, ["origin_utc", "status", "first_missing", "missing_columns", "age_hours"]
+                ]
+            ),
+            "The last 24 selectable origins and what the model did with each",
+        )
+        st.caption(
+            "Every forecast on this page is outside the evaluation window and has no measured "
+            "error."
+        )
 
 
 # --------------------------------------------------------------------------

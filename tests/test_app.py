@@ -18,13 +18,23 @@ The three claims worth testing hardest:
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from airquality.app import architecture, artefacts, content, data, forecast, pages, tables
+from airquality.app import (
+    architecture,
+    artefacts,
+    bands,
+    content,
+    data,
+    forecast,
+    pages,
+    tables,
+)
 
 
 # --------------------------------------------------------------------------
@@ -396,6 +406,123 @@ def test_the_artefact_loader_refuses_a_wrong_file(tmp_path, config):
     copy.write_bytes((data.app_directory(config) / data.ARTIFACT_NAME).read_bytes() + b" ")
     with pytest.raises(data.AppDataError, match="not the published artefact"):
         data.load_model(config, path=copy)
+
+
+# --------------------------------------------------------------------------
+# the Forecast page: the CPCB bands and the numbers it displays
+# --------------------------------------------------------------------------
+def test_the_cpcb_bands_are_contiguous_and_match_the_published_bins():
+    expected = {
+        0: "Good",
+        30: "Good",
+        31: "Satisfactory",
+        60: "Satisfactory",
+        61: "Moderate",
+        90: "Moderate",
+        91: "Poor",
+        120: "Poor",
+        121: "Very Poor",
+        250: "Very Poor",
+        251: "Severe",
+        400: "Severe",
+    }
+    for value, label in expected.items():
+        got = bands.band(float(value))
+        assert got[0] == label, value
+        assert got[1].startswith("#") and len(got[1]) == 7
+        assert got[2] <= value <= got[3]
+    assert bands.band(-4.4)[0] == "Good", "a negative value cannot be above the lowest band"
+    strip = bands.band_strip()
+    assert [item.label for item in strip] == [
+        "Good",
+        "Satisfactory",
+        "Moderate",
+        "Poor",
+        "Very Poor",
+        "Severe",
+    ]
+    assert [item.colour for item in strip] == [
+        "#00E400",
+        "#FFFF00",
+        "#FFA500",
+        "#FF0000",
+        "#800080",
+        "#8B0000",
+    ]
+    assert strip[0].lower == 0.0 and math.isinf(strip[-1].upper)
+    for left, right in zip(strip, strip[1:], strict=False):
+        assert left.upper == right.lower
+    with pytest.raises(ValueError):
+        bands.band(float("nan"))
+
+
+def test_the_forecast_page_numbers_come_from_the_committed_artefacts(config):
+    evaluation = data.load_evaluation(config)
+    inputs = data.load_demo_inputs(config)
+    payload = data.load_model(config)
+    design = forecast.design(config, inputs, payload=payload)
+    result = forecast.forecast(
+        config, inputs, inputs.origin, payload=payload, design_table=design
+    )
+
+    # Hero: the last observed value, its band, and an age computed from the record.
+    observed = forecast.observed_last(inputs)
+    assert observed.timestamp_utc == result.last_observation == inputs.origin
+    assert observed.value_ug_m3 == pytest.approx(float(result.origin_value), abs=1e-6)
+    label, colour, lower, upper = bands.band(observed.value_ug_m3)
+    assert (label, lower, upper) == ("Good", 0.0, 30.0)
+    assert colour == "#00E400" and content.BAND_DESCRIPTIONS[label]
+    fixed_now = pd.Timestamp("2026-11-28 00:00", tz="UTC")
+    assert observed.age_days(now=fixed_now) == pytest.approx(452.27, abs=0.01)
+    assert round(observed.age_months(now=fixed_now)) == 15
+
+    # Chart: the published 90 % block-conformal half-widths, and the clip at zero.
+    widths = forecast.half_widths(evaluation)
+    assert round(widths["short"], 2) == 48.07
+    assert round(widths["long"], 2) == 47.63
+    frame = pages.forecast_frame(result, widths, config)
+    assert len(frame) == 24
+    assert frame["display"].min() >= 0.0
+    # The table rounds to two decimals; the display value is that rounded number clipped.
+    assert frame["display"].max() == pytest.approx(
+        max(0.0, float(np.round(result.predictions.max(), 2)))
+    )
+    assert list(frame.loc[frame["horizon"] <= 12, "half_width"].round(6).unique()) == [
+        round(widths["short"], 6)
+    ]
+
+    caption = pages.clip_caption(frame, widths)
+    assert "negative at h = 8 and h = 9" in caption
+    assert "clipped to zero for display" in caption
+    assert f"{widths['short']:.2f}" in caption and f"{widths['long']:.2f}" in caption
+
+    # Lowest-exposure card: only the hours whose raw prediction is possible. A clipped
+    # zero is a model failure, not clean air, so it must not be offered as the lowest
+    # exposure -- the card names the hours it leaves out.
+    low = pages.lowest_hours(frame, 3)
+    assert list(low["horizon"]) == [7, 10, 11]
+    assert low["display"].min() >= 0.0
+    assert 8 not in list(low["horizon"]) and 9 not in list(low["horizon"])
+    assert low["half_width"].max() == pytest.approx(widths["short"])
+    note = pages.impossible_note(frame)
+    assert "h = 8 and h = 9" in note
+    assert "negative" in note and "left out of this card" in note
+
+
+def test_the_reliability_line_is_computed_from_the_published_numbers(config):
+    evaluation = data.load_evaluation(config)
+    line = pages.reliability_line(evaluation)
+    twelve = tables.headline(evaluation, 12)
+    twentyfour = tables.headline(evaluation, 24)
+    assert f"{twelve['mae']:.2f}" in line
+    assert f"{twelve['persistence_mae']:.2f}" in line
+    assert f"{twentyfour['bias']:+.2f}" in line
+    assert "under-forecasts the peaks by about" in line
+    assert round(twelve["mae"], 2) == 41.27
+    assert round(twelve["persistence_mae"], 2) == 57.13
+    assert round(abs(float(twentyfour["bias"]))) == 6
+    # The sentence is a formatter: different inputs give different words, never 41.27.
+    assert "41.27" not in content.reliability_sentence(1.5, 9.25, 3.2)
 
 
 def test_a_missing_column_is_a_wiring_error_not_a_decline(config):

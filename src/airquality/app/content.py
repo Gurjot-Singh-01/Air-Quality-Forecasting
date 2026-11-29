@@ -34,6 +34,33 @@ STALE_CAPTION = (
     f"({LAST_OBSERVATION_IST}); no live data, no API call."
 )
 
+#: One plain sentence per CPCB 24-hour PM2.5 band. These describe where the reading sits
+#: on the scale; they are not the CPCB's health descriptors and are not advice.
+BAND_DESCRIPTIONS = {
+    "Good": "Under 30 µg/m³ for the day: the CPCB's lowest band.",
+    "Satisfactory": "Between 30 and 60 µg/m³ for the day: the second of the six bands.",
+    "Moderate": "Between 60 and 90 µg/m³ for the day: the middle band.",
+    "Poor": "Between 90 and 120 µg/m³ for the day: the fourth band.",
+    "Very Poor": "Between 120 and 250 µg/m³ for the day: the fifth band.",
+    "Severe": "Above 250 µg/m³ for the day: the CPCB's highest band.",
+}
+
+
+def reliability_sentence(
+    mae: float, persistence_mae: float, bias_at_24: float
+) -> str:
+    """The Forecast page's one-line reliability statement, from the committed numbers.
+
+    Called with the h = 12 MAE, the h = 12 persistence MAE and the h = 24 bias, all read
+    from ``reports/final/final_evaluation.json``. A positive bias means the model
+    under-forecasts, so ``abs(bias_at_24)`` is what it falls short by at the peak.
+    """
+    return (
+        f"At h = 12 the model was {mae:.2f} µg/m³ off on average, against persistence's "
+        f"{persistence_mae:.2f}; at h = 24 its mean bias is {bias_at_24:+.2f} µg/m³, so it "
+        f"under-forecasts the peaks by about {abs(bias_at_24):.0f} µg/m³."
+    )
+
 #: P8 §1.2 limitation 3, verbatim. This is the sentence the gate quotes.
 NO_WARRANTY = (
     "The data is provided as is, published as received from the monitoring networks, "
