@@ -695,8 +695,11 @@ def build_report(config: Config) -> tuple[str, dict[str, Any]]:
         f"**{config.splits.test_start} to {config.splits.test_end}** "
         f"(opens {window_start.isoformat()}, closes {window_end.isoformat()} in UTC). The "
         "period **2024-09-01 to 2025-08-31 is excluded from evaluation**, documented and "
-        "not dropped from the record: January-March 2025 are empty, so the window cannot "
-        "support an unbiased test set.",
+        "not dropped from the record. It was excluded because it originally had large "
+        "gaps — January-March 2025 returned zero rows for every parameter at every "
+        "station — so the window could not support an unbiased test set. The archive has "
+        "since been back-filled; the current month-by-month coverage of that window is in "
+        "`reports/audit/air_coverage.md`, and it is not recomputed here.",
         "",
         "**No statistic on test-window PM2.5 values is computed in this report.** Every "
         "aggregate above is drawn from `guard.training_frame` or from file bookkeeping. The "

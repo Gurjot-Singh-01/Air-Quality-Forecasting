@@ -373,8 +373,9 @@ def window_markdown(config: Config, root: Path, *, start: date, end: date,
     """A named window's coverage, month by month, for the primary station.
 
     This exists because a year-level table cannot answer the question the frozen
-    test window raises: *which months inside it are empty?* P2 found that the most
-    recent twelve months of the record carry no January-March 2025 at all.
+    test window raises: *which months inside it are empty?* P2 originally found that
+    the most recent twelve months of the record carried no January-March 2025 at all;
+    the archive has since been back-filled, so the report states the current rows.
     """
     station_id = config.station_primary.station_id
     parameter = config.target_parameter
@@ -444,6 +445,13 @@ def run(config: Config | None = None, *, output: Path | None = None) -> Path:
     report_dir = Path(output) if output else config.paths.reports / "audit"
     report_dir.mkdir(parents=True, exist_ok=True)
     markdown = coverage_markdown(stats, summary, metadata)
+    series, _ = read_series(
+        root, config.station_primary.station_id, config.target_parameter
+    )
+    excluded = coverage_by_month(series, date(2024, 9, 1), date(2025, 8, 31))
+    excluded_rows = sum(entry["rows"] for entry in excluded)
+    excluded_expected = sum(entry["hours_expected"] for entry in excluded)
+    excluded_coverage = excluded_rows / excluded_expected if excluded_expected else 0.0
     markdown += "\n" + window_markdown(
         config,
         root,
@@ -453,13 +461,16 @@ def run(config: Config | None = None, *, output: Path | None = None) -> Path:
         note=(
             "This is the window the final model is evaluated on exactly once. It moved "
             "back one year on 2026-11-23 (owner's Gate 1 decision): the previous window, "
-            "2024-09-01 → 2025-08-31, is **excluded from evaluation** because January, "
-            "February and March 2025 return zero rows for every parameter at every "
-            "station, which left it 71.9% covered and with no January or February at all "
-            "— i.e. no Delhi winter peak. That period exists in the record; it simply "
-            "cannot support an unbiased test set, because evaluating on the observed "
-            "hours understates the error. This is a property of the public CPCB archive "
-            "as re-published by XKDR, not of this pipeline."
+            "2024-09-01 → 2025-08-31, is **excluded from evaluation**. It was excluded "
+            "because it originally had large gaps — January, February and March 2025 "
+            "returned zero rows for every parameter at every station — so evaluating on "
+            "the observed hours would understate the error. The archive has since been "
+            "back-filled: that window now holds "
+            f"{excluded_rows:,} of {excluded_expected:,} hours ({excluded_coverage:.1%}). "
+            "It stays excluded: this project has not refitted the model or re-run its "
+            "final evaluation, and choosing a test window after a refit needs a new "
+            "pre-registration. This is a property of the public CPCB archive as "
+            "re-published by XKDR, not of this pipeline."
         ),
     )
     target = report_dir / "air_coverage.md"

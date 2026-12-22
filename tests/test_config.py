@@ -68,9 +68,9 @@ def test_test_window_does_not_overlap_training(config):
 
 def test_test_window_is_the_corrected_twelve_months(config):
     # Corrected 2026-11-23 (owner's Gate 1 decision): the previous window,
-    # 2024-09-01..2025-08-31, is only 72% covered because Jan-Mar 2025 is empty at
-    # every station, so it contains no Delhi winter peak. It is excluded from
-    # evaluation; the test window moved back one year.
+    # 2024-09-01..2025-08-31, was excluded because Jan-Mar 2025 was then empty at
+    # every station (the archive has since been back-filled), so it had no Delhi
+    # winter peak. It stays excluded from evaluation; the test window moved back one year.
     assert str(config.splits.test_start) == "2023-09-01"
     assert str(config.splits.test_end) == "2024-08-31"
     assert str(config.splits.train_end) == "2023-08-31"

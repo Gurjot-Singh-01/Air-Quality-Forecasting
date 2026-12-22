@@ -89,12 +89,12 @@ splits:
   # in 2009 would make the walk-forward folds begin in years with no target at all.
   train_start: 2015-01-01
   # Corrected 2026-11-23 (owner's Gate 1 decision 1). The most recent twelve months of
-  # the record cannot support an unbiased test set: January-March 2025 return zero
-  # rows for every parameter at every station, so 2024-09-01..2025-08-31 is only 72%
-  # covered and contains no January or February at all -- i.e. no Delhi winter peak.
-  # Evaluating on the observed hours would understate the error. The window moves back
-  # one year, which is the most recent twelve months that is fit for purpose. The
-  # period 2024-09-01..2025-08-31 is EXCLUDED from evaluation, not silently dropped.
+  # the record were excluded at that time because January-March 2025 returned zero
+  # rows for every parameter at every station, so 2024-09-01..2025-08-31 had large
+  # gaps and no Delhi winter peak; evaluating on the observed hours would understate
+  # the error. The archive has since been back-filled (current coverage is in
+  # reports/audit/air_coverage.md). The window moved back one year, and the period
+  # 2024-09-01..2025-08-31 stays EXCLUDED from evaluation, not silently dropped.
   train_end: 2023-08-31
   test_start: 2023-09-01
   test_end: 2024-08-31
