@@ -54,8 +54,9 @@ def reliability_sentence(
     """The Forecast page's one-line reliability statement, from the committed numbers.
 
     Called with the h = 12 MAE, the h = 12 persistence MAE and the h = 24 bias, all read
-    from ``reports/final/final_evaluation.json``. A positive bias means the model
-    under-forecasts, so ``abs(bias_at_24)`` is what it falls short by at the peak.
+    from ``reports/final/final_evaluation.json``. Bias is the mean of observed minus
+    predicted, so a positive value means the forecast is low on average over all hours.
+    It is not a peak measure; the sentence says so explicitly.
 
     ``window`` names the window those numbers belong to. The Forecast page shows a
     forecast from a different period, so the sentence says which period it is talking
@@ -65,8 +66,11 @@ def reliability_sentence(
     lead = f"On the frozen window {window}, " if window else ""
     return (
         f"{lead}at h = 12 the model was {mae:.2f} µg/m³ off on average, against persistence's "
-        f"{persistence_mae:.2f}; at h = 24 its mean bias is {bias_at_24:+.2f} µg/m³, so it "
-        f"under-forecasts the peaks by about {abs(bias_at_24):.0f} µg/m³."
+        f"{persistence_mae:.2f}. At h = 24 its mean bias is {bias_at_24:+.2f} µg/m³, defined "
+        "as observed minus predicted, so a positive value means the forecast is low on "
+        "average over all hours. That is not a peak measure: peak episodes are not "
+        "separately evaluated and the model can miss them by a wide margin (see the "
+        "scored-hour note under the forecast chart)."
     )
 
 #: P8 §1.2 limitation 3, verbatim. This is the sentence the gate quotes.
@@ -238,12 +242,13 @@ DECISIONS = (
         "is zero.",
     ),
     (
-        "A linear model can forecast a negative concentration, and the app shows it.",
-        "The served model is a ridge with no non-negativity constraint, so the 24-hour "
-        "demonstration forecast dips below zero in the small hours. Clipping it at zero "
-        "would display a number the model did not produce; the page names the horizons and "
-        "says the value is impossible instead. It is a property of the linear family, not of "
-        "the evaluation, which is scored in µg/m³ with no constraint either.",
+        "A linear model has no non-negativity constraint.",
+        "The served model is a ridge with no non-negativity constraint, so a forecast can "
+        "be negative in principle. At the current demo origin no prediction is negative. "
+        "If a horizon ever is, the chart is clipped at zero only for display, its caption "
+        "and the lowest-hours card name the horizon and say the value is impossible, and the "
+        "raw output stays in `prediction_ug_m3`. It is a property of the linear family, not "
+        "of the evaluation, which is scored in µg/m³ with no constraint either.",
     ),
     (
         "The evaluation slice reproduces the report's shared-row table, not the model's "

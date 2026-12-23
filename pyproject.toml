@@ -49,10 +49,10 @@ filterwarnings = ["error::DeprecationWarning:airquality.*"]
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
-# The project requires >=3.15 and pins 3.15.2 in .python-version, so ruff targets the
-# same language level. ruff 0.17.6 accepts py315 (verified: `ruff check --target-version
-# py315` exits 0); an older ruff would reject it, and requirements.txt pins the version.
-target-version = "py315"
+# The project declares requires-python >=3.12 and .python-version pins 3.12, so ruff
+# targets the same language floor (py312). ruff 0.17.6 accepts it and requirements.txt
+# pins that version.
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "C4"]

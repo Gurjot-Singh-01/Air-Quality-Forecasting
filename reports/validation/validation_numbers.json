@@ -1,8 +1,8 @@
 {
- "air_files": 65,
+ "air_files": 71,
  "coverage_defects": 0,
  "coverage_rows": 59,
- "interim_files": 95,
+ "interim_files": 102,
  "joins": {
   "air_hours": 67158,
   "exact_utc_matches": 0,
@@ -13,21 +13,21 @@
   "contaminated_pairs": 275,
   "origins_on_last_day": 22
  },
- "raw_files": 727,
+ "raw_files": 831,
  "timezone_proof": {
   "clean_first": "2015-03-23T11:30:00+00:00",
   "display_first": "2015-03-23T17:00:00+05:30",
   "raw_first": "2015-03-23 17:00:00"
  },
  "totals": {
-  "air_rows": 569832,
+  "air_rows": 622392,
   "duplicate_rows_removed": 0,
-  "files": 95,
+  "files": 102,
   "negative_values": 0,
   "out_of_range_above": 0,
   "sentinel_rows": 67,
-  "stuck_rows": 1538,
-  "weather_rows": 262992
+  "stuck_rows": 1921,
+  "weather_rows": 271752
  },
- "weather_files": 30
+ "weather_files": 31
 }

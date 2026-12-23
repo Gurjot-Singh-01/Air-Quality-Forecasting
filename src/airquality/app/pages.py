@@ -270,6 +270,13 @@ def _stations() -> pd.DataFrame:
     return station_map.load()
 
 
+def _ringed_reading() -> pd.Series | None:
+    """The ringed station's row in the committed map, or None when it is absent."""
+    frame = _stations()
+    ringed = frame.loc[frame["station_id"] == station_map.HIGHLIGHT_STATION]
+    return None if ringed.empty else ringed.iloc[0]
+
+
 def scored_hour_note(
     result: forecast.Forecast,
     observed: forecast.Observation,
@@ -300,7 +307,8 @@ def scored_hour_note(
     closer = "closer" if abs(persistence_miss) < abs(miss) else "further off"
     unchecked = len(result.predictions) - 1
     return (
-        f"That reading is the h = {horizon} hour of the forecast above: the archive holds "
+        f"The archive's reading at {pd.Timestamp(reading_time):%Y-%m-%d %H:%M} UTC is the "
+        f"h = {horizon} hour of the forecast above: the archive holds "
         f"{reading_value:.1f} µg/m³ for it and the forecast predicted {prediction:.1f} µg/m³, "
         f"so the model {direction} it by {abs(miss):.1f} µg/m³, where the value one hour "
         f"before the origin ({observed.value_ug_m3:.1f} µg/m³) was {closer}, at "
@@ -366,11 +374,6 @@ def station_map_section(
                 "month, the forecast starts at the newest hour whose previous week is "
                 "complete."
             )
-            note = scored_hour_note(
-                result, observed, reading_time, float(row["value_ug_m3"])
-            )
-            if note:
-                st.caption(note)
 
 
 def reliability_line(evaluation: dict[str, Any]) -> str:
@@ -522,6 +525,17 @@ def forecast_page() -> None:
             "The dashed line on the left is the origin; nothing to its left is a prediction. "
             "Archived demonstration — not a live forecast."
         )
+        # The one hour the archive can score sits directly under the chart, before the fold.
+        ringed = _ringed_reading()
+        if ringed is not None:
+            scored = scored_hour_note(
+                result,
+                observed,
+                pd.Timestamp(ringed["observed_utc"]),
+                float(ringed["value_ug_m3"]),
+            )
+            if scored:
+                st.caption(f"**Scored hour.** {scored}")
         chips = " ".join(
             f"<span style='display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;"
             f"border-radius:6px;background:{item.colour};color:{_ink(item.colour)};"
@@ -653,9 +667,13 @@ def evaluation_page() -> None:
         columns[0].metric(f"h = {horizon} MAE", f"{row['mae']:.2f}")
         columns[1].metric("persistence MAE", f"{row['persistence_mae']:.2f}")
         columns[2].metric("RMSE", f"{row['rmse']:.2f}")
-        columns[3].metric("bias", f"{row['bias']:+.2f}")
+        columns[3].metric("bias (obs − pred)", f"{row['bias']:+.2f}")
         columns[4].metric("skill vs lag-1", f"{row['skill_vs_lag1']:.3f}")
         st.caption(f"h = {horizon}: {row['rows']:,} rows, R² {row['r2']:.3f}.")
+    st.caption(
+        "Bias is the mean of observed minus predicted concentrations in µg/m³: a positive "
+        "value means the forecast is low on average over all hours. It is not a peak measure."
+    )
 
     st.markdown("## Every horizon")
     table = tables.per_horizon_table(evaluation)
@@ -665,6 +683,7 @@ def evaluation_page() -> None:
             "persistence_mae": "persistence MAE",
             "mae_gain": "MAE gain",
             "rmse": "RMSE",
+            "bias": "bias (obs − pred)",
             "skill_vs_lag1": "skill vs lag-1",
             "beats_persistence": "beats persistence",
         }
@@ -685,6 +704,7 @@ def evaluation_page() -> None:
 
     st.markdown("## Seasonal MAE")
     seasonal = tables.seasonal_candidate_table(evaluation)
+    seasonal = seasonal.rename(columns={"bias": "bias (obs − pred)"})
     _show(_round(seasonal, 2), "The candidate by season of the target hour")
     st.caption(
         "Winter is the demanding season and the one the validation estimate was read against: "
@@ -917,16 +937,19 @@ def reproduce_page() -> None:
         "\n".join(
             [
                 "python -m venv .venv",
-                ".venv/Scripts/python.exe -m pip install -r requirements.txt",
+                "# Windows: .venv\\Scripts\\activate",
+                "# macOS/Linux: source .venv/bin/activate",
+                "python -m pip install -r requirements.txt",
+                "python -m pip install -e . --no-deps",
                 "",
                 "# the app: no network, no key, reads data/app/ only",
-                ".venv/Scripts/python.exe -m airquality app",
+                "python -m airquality app",
                 "",
                 "# the full pipeline, in order (needs the XKDR key for collection)",
                 "python -m airquality collect-air && python -m airquality collect-weather",
                 "python -m airquality clean && python -m airquality audit",
-                "python -m airquality splits && python -m airquality features",
-                "python -m airquality benchmark && python -m airquality p6",
+                "python -m airquality splits && python -m airquality build-features",
+                "python -m airquality train && python -m airquality p6",
                 "python -m airquality final      # the one read of the frozen window",
                 "python -m airquality app-data   # rebuild data/app/ from the layers",
             ]

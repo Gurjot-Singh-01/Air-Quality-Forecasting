@@ -528,7 +528,9 @@ def test_the_reliability_line_is_computed_from_the_published_numbers(config):
     assert f"{twelve['mae']:.2f}" in line
     assert f"{twelve['persistence_mae']:.2f}" in line
     assert f"{twentyfour['bias']:+.2f}" in line
-    assert "under-forecasts the peaks by about" in line
+    assert "observed minus predicted" in line
+    assert "not a peak measure" in line
+    assert "under-forecasts the peaks by about" not in line
     assert round(twelve["mae"], 2) == 41.27
     assert round(twelve["persistence_mae"], 2) == 57.13
     assert round(abs(float(twentyfour["bias"]))) == 6
@@ -730,3 +732,11 @@ def test_the_reliability_line_names_the_window_its_numbers_belong_to(config):
     line = pages.reliability_line(evaluation)
     assert line.startswith(f"On the frozen window {evaluation['frozen_window']['local_dates']},")
     assert "2023-09-01" in line and "2024-08-31" in line
+
+
+def test_the_model_card_is_written_and_not_a_stub():
+    """The model card must be finished before the first public release."""
+    card = (Path(__file__).resolve().parents[1] / "docs" / "model_card.md").read_text(
+        encoding="utf-8"
+    )
+    assert "stub" not in card.lower()

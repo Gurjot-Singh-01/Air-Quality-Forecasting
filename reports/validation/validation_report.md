@@ -7,9 +7,9 @@ The cleaned layer **flags**; it does not delete, cap, interpolate or forward-fil
 ## 1. What ran
 
 * Command: `python -m airquality validate-data` (after `python -m airquality clean`).
-* Raw files read: **727** Parquet files under `data/raw/` (65 cleaned air series-years).
-* Cleaned files written: **95** (65 air, 30 weather).
-* Grid rows in the cleaned air layer: **569,832** (a grid row is an hour that exists, not an hour that was measured).
+* Raw files read: **831** Parquet files under `data/raw/` (71 cleaned air series-years).
+* Cleaned files written: **102** (71 air, 31 weather).
+* Grid rows in the cleaned air layer: **622,392** (a grid row is an hour that exists, not an hour that was measured).
 
 ## 2. Rows in to rows out
 
@@ -341,6 +341,6 @@ Measured at site_113: **22** observed origins on 2023-08-31, and **275** (origin
 
 ## 9. The exclusion statement
 
-The frozen test window is **2023-09-01 to 2024-08-31** (opens 2023-08-31T18:30:00+00:00, closes 2024-08-31T18:30:00+00:00 in UTC). The period **2024-09-01 to 2025-08-31 is excluded from evaluation**, documented and not dropped from the record: January-March 2025 are empty, so the window cannot support an unbiased test set.
+The frozen test window is **2023-09-01 to 2024-08-31** (opens 2023-08-31T18:30:00+00:00, closes 2024-08-31T18:30:00+00:00 in UTC). The period **2024-09-01 to 2025-08-31 is excluded from evaluation**, documented and not dropped from the record. It was excluded because it originally had large gaps — January-March 2025 returned zero rows for every parameter at every station — so the window could not support an unbiased test set. The archive has since been back-filled; the current month-by-month coverage of that window is in `reports/audit/air_coverage.md`, and it is not recomputed here.
 
 **No statistic on test-window PM2.5 values is computed in this report.** Every aggregate above is drawn from `guard.training_frame` or from file bookkeeping. The only test-window numbers the project may quote are the coverage counts already published in `reports/audit/air_coverage.md` (8,480 of 8,784 hours, 96.5 %; 350 usable days; winter 98.0 %), and none is recomputed here.
