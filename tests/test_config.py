@@ -110,7 +110,7 @@ def test_station_coordinates_are_plausible_for_india(config):
         assert 68.0 < station.longitude < 98.0
 
 
-@pytest.mark.parametrize("bad_path", ["../outside", "/absolute/path", "C:/absolute/path"])
+@pytest.mark.parametrize("bad_path", ["../outside", "/absolute/path", "C:/absolute/path", "C:relative"])
 def test_escaping_or_absolute_paths_are_rejected(tmp_path, bad_path):
     payload = _raw_yaml()
     payload["paths"]["raw"] = bad_path

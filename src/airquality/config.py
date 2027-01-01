@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import yaml
@@ -134,7 +134,13 @@ def _relative_dir(value: Any, where: str) -> Path:
     if not isinstance(value, str) or not value.strip():
         raise ConfigError(f"{where} must be a non-empty relative path")
     candidate = Path(value)
-    if candidate.is_absolute() or candidate.drive:
+    if (
+        candidate.is_absolute()
+        or candidate.drive
+        or PurePosixPath(value).is_absolute()
+        or PureWindowsPath(value).is_absolute()
+        or PureWindowsPath(value).drive
+    ):
         raise ConfigError(f"{where} must be relative to the project root, got {value!r}")
     resolved = (PROJECT_ROOT / candidate).resolve()
     if resolved != PROJECT_ROOT and PROJECT_ROOT not in resolved.parents:
