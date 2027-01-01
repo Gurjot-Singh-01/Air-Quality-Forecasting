@@ -32,13 +32,15 @@ the model declines origins with missing history (at the demo origin, 88 of 169 s
 origins over the last seven days are served and 81 declined; on the frozen window at h = 24,
 1,346 of 8,167 rows were declined, 16.48 %) · sharp peaks can be badly under-forecast (the scored hour: 756.8 µg/m³ observed vs 165.0
 predicted) · a
-linear model can produce negative values · no live feed, no deployment.
+linear model can produce negative values · no live feed.
 
 **Run it.** See [Quick start](#quick-start) below. On Windows PowerShell,
 `.\scripts\setup.ps1` creates `.venv` and installs the pinned requirements; activate the
 environment and run `python -m airquality app` for the seven-page local app. `python -m
 airquality --help` lists the pipeline (collect → clean → splits → build-features → train →
 final → app-data).
+
+**Live demo (archived data):** https://air-quality-forecasting01.streamlit.app
 
 **Read more.** [Evaluation report](docs/evaluation_report.md) · [Model card](docs/model_card.md) ·
 [Final evaluation](reports/final/final_evaluation.md).
