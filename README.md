@@ -139,5 +139,3 @@ docs/                   data sources, data dictionary, model card
 data/raw|interim|processed/   git-ignored data layers
 data/app/               small committed artefacts the app needs
 ```
-
-See `AGENTS.md` for the working rules.

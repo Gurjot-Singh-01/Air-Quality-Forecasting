@@ -46,3 +46,6 @@ desktop.ini
 
 # ---- chat attachment cache ----
 .cloud-attachments/
+
+AGENTS.md
+CLAUDE.md
