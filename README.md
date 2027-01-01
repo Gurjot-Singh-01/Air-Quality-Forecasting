@@ -2,6 +2,7 @@
 
 [![licence: MIT](https://img.shields.io/badge/code%20licence-MIT-blue.svg)](LICENSE)
 [![data: CC BY 4.0](https://img.shields.io/badge/data-CC%20BY%204.0-lightgrey.svg)](docs/data_sources.md)
+[![CI](https://github.com/Gurjot-Singh-01/Air-Quality-Forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/Gurjot-Singh-01/Air-Quality-Forecasting/actions/workflows/ci.yml)
 
 **What this is.** This project asks how much of tomorrow's PM2.5 can be forecast from pollution
 history alone, and what weather forecasts add on top of it. It fits a ridge model per horizon
@@ -126,10 +127,7 @@ full history. Without a key the code falls back to XKDR's public demo key, which
   in `data/app/README.md` identify the published files.
 
 ## CI
-
-`.github/workflows/ci.yml` runs the linter and the offline test suite on Python 3.12, 3.13
-and 3.15. A GitHub remote exists, but the workflow's run status is not recorded in this
-repository, so no green run is claimed here.
+`.github/workflows/ci.yml` runs lint and the offline tests on Python 3.12, 3.13 and 3.15.
 
 ## Repository layout
 
