@@ -29,7 +29,8 @@ four tiers exist to make that checkable.
 model was fitted before 2023-09 and has not been refitted · the archive's edge is 2026-11-08 ·
 the model declines origins with missing history (at the demo origin, 88 of 169 selectable
 origins over the last seven days are served and 81 declined; on the frozen window at h = 24,
-1,346 of 8,167 rows were declined, 16.48 %) · peak episodes are badly under-forecast · a
+1,346 of 8,167 rows were declined, 16.48 %) · sharp peaks can be badly under-forecast (the scored hour: 756.8 µg/m³ observed vs 165.0
+predicted) · a
 linear model can produce negative values · no live feed, no deployment.
 
 **Run it.** See [Quick start](#quick-start) below. On Windows PowerShell,
@@ -43,8 +44,9 @@ final → app-data).
 
 ![The app's Forecast page](docs/images/app_forecast.png)
 
-*The Forecast page on the demo origin: the model's 24 hourly predictions against persistence, with
-the declines and the staleness label the interface refuses to hide.*
+*The Forecast page on the demo origin: the model's 24 hourly predictions (clipped at zero) with
+the 90 % block-conformal half-width band, drawn over the CPCB colour bands. The dashed line
+marks the origin.*
 
 ## The question this project is built around
 
@@ -70,11 +72,12 @@ Validation is chronological with a purge gap, never random. The headline exceeda
 the **24-hour mean above 60 µg/m³**, because that is the form the Indian NAAQS standard takes.
 
 **The next twelve months are not used for evaluation.** The window 2024-09-01 → 2025-08-31
-was excluded on 2026-11-23 because January, February and March 2025 then returned zero rows
-for every parameter at every station in the public CPCB archive as re-published by XKDR. The
-archive has since been back-filled: the regenerated `reports/audit/air_coverage.md` now shows
-2025 with rows and 84.1 % coverage at `site_113`. The excluded window stays unused — this
-project has not refitted the model or re-run its final evaluation to look for a better number.
+was originally excluded on 2026-11-23 because of gaps: January, February and March 2025 then
+returned zero rows for every parameter at every station in the public CPCB archive as
+re-published by XKDR. The archive has since been back-filled: the regenerated
+`reports/audit/air_coverage.md` now shows 8,022 of 8,760 hours (91.6 %) at `site_113`. The
+window stays unused — this project has not refitted the model or re-run its final
+evaluation to look for a better number.
 
 ## Data and licences
 
@@ -134,7 +137,7 @@ repository, so no green run is claimed here.
 configs/config.yaml     every tunable number in the project
 src/airquality/         config, io guards, collectors, features, models, CLI
 tests/                  offline tests; no network in CI
-docs/                   data sources, data dictionary, model card, learning notes
+docs/                   data sources, data dictionary, model card
 data/raw|interim|processed/   git-ignored data layers
 data/app/               small committed artefacts the app needs
 ```
